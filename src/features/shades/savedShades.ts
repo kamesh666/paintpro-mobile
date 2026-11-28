@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/data/kvStore';
 
 /**
  * Shades saved per site, kept on this phone (the web keeps its shade book in the

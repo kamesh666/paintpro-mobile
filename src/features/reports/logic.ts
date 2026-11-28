@@ -12,7 +12,11 @@ type LabourRow = Database['public']['Tables']['labours']['Row'];
 /** Same shape as the web's reportEngine ReportSpec, so a report reads the same on both. */
 export type Cell = string | number | null | undefined;
 export type ColumnFormat = 'text' | 'money' | 'number' | 'shifts' | 'date';
-export interface ReportTable { title?: string; columns: { header: string; format?: ColumnFormat }[]; rows: Cell[][]; totals?: Cell[]; emptyText?: string }
+export interface ReportTable {
+  title?: string; columns: { header: string; format?: ColumnFormat }[]; rows: Cell[][]; totals?: Cell[]; emptyText?: string;
+  /** Column the phone preview shows beside each row (default: the last money column). */
+  previewColumn?: number;
+}
 export interface ReportSpec {
   title: string; subtitle?: string; fileName: string;
   summary?: { label: string; value: string; tone?: 'good' | 'bad' }[];
@@ -94,6 +98,7 @@ export function siteProfit(d: ReportData): ReportSpec {
       rows: rows.sort((a, b) => b.m.expectedProfit - a.m.expectedProfit).map(({ s, m }) => [s.site_name, s.status, m.billing, m.labour, m.contractorMaterial, m.pettyCash, m.expectedProfit, m.received]),
       totals: ['Total', '', sum((x) => x.m.billing), sum((x) => x.m.labour), sum((x) => x.m.contractorMaterial), sum((x) => x.m.pettyCash), profit, sum((x) => x.m.received)],
       emptyText: 'No sites yet.',
+      previewColumn: 6,
     }],
   };
 }

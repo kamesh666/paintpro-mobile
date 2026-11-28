@@ -61,3 +61,12 @@ describe('reports', () => {
     expect(csv).toContain('Ravi,1.5,1200');
   });
 });
+
+describe('site profit preview', () => {
+  it('points the phone preview at the Profit column', () => {
+    const { siteProfit } = jest.requireActual('./logic') as typeof import('./logic');
+    const r = siteProfit({ ...data, sites: [] });
+    const t = r.tables[0];
+    expect(t.columns[t.previewColumn!].header).toBe('Profit');
+  });
+});

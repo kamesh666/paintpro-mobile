@@ -155,8 +155,14 @@ function ReportPreview({ spec, business, week }: { spec: ReportSpec; business: s
       ) : null}
       <View style={{ maxHeight: 260 }}>
         <ScrollView nestedScrollEnabled>
+          {t.rows.length > 0 ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 4 }}>
+              <AppText variant="caption">{t.columns[0].header}</AppText>
+              <AppText variant="caption">{t.columns[t.previewColumn ?? [...t.columns.keys()].reverse().find((k) => t.columns[k].format === 'money') ?? t.columns.length - 1].header}</AppText>
+            </View>
+          ) : null}
           {t.rows.length === 0 ? <AppText variant="caption">{t.emptyText}</AppText> : t.rows.slice(0, 40).map((r, i) => {
-            const lastMoney = [...t.columns.keys()].reverse().find((k) => t.columns[k].format === 'money');
+            const lastMoney = t.previewColumn ?? [...t.columns.keys()].reverse().find((k) => t.columns[k].format === 'money');
             return (
               <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.rowLine }}>
                 <AppText numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>{String(t.columns[0].format === 'date' ? `${r[0]} · ${r[1]}` : r[0])}</AppText>

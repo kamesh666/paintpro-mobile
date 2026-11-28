@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/data/kvStore';
 
 export const queryClient = new QueryClient({
   defaultOptions: {

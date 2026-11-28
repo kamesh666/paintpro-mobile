@@ -2,7 +2,7 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/data/kvStore';
 import * as aesjs from 'aes-js';
 import { AppState, Platform } from 'react-native';
 import type { Database } from '@shared/types/database';

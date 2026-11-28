@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/data/kvStore';
 import { dark, light, type Palette } from './tokens';
 
 export type ThemePreference = 'light' | 'dark' | 'system';

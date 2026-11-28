@@ -1,3 +1,5 @@
+// Opens the key-value store synchronously before anything else uses it (see src/data/kvStore.ts).
+import '@/data/kvStore';
 import { useEffect, type ReactNode } from 'react';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';

@@ -51,12 +51,30 @@ export function useDisburse() {
   });
 }
 
+/**
+ * Print HTML to a PDF and open the share sheet.
+ * expo-print writes into its own Print/ folder, which this app may not read on newer Android
+ * builds: sharing it fails ("Not allowed to read file") and so does copying it ("Missing 'READ'
+ * permission"). So the PDF comes back as base64 and is written to a file the app owns, under a
+ * readable name, and that file is shared. The printed original is never touched.
+ */
 export async function shareHtmlAsPdf(html: string, title: string) {
-  const { uri } = await Print.printToFileAsync({ html });
-  if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title, UTI: 'com.adobe.pdf' });
-  } else {
-    await Print.printAsync({ uri });
+  const { uri, base64 } = await Print.printToFileAsync({ html, base64: true });
+  if (!(await Sharing.isAvailableAsync())) { await Print.printAsync({ uri }); return; }
+  if (!base64) throw new Error('Could not make the PDF. Please try again.');
+  const name = `${title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'document'}.pdf`;
+  const out = new File(Paths.cache, name);
+  if (out.exists) out.delete();
+  out.create();
+  await out.write(base64, { encoding: 'base64' });
+  try {
+    await Sharing.shareAsync(out.uri, { mimeType: 'application/pdf', dialogTitle: title, UTI: 'com.adobe.pdf' });
+  } catch (e) {
+    // Some app builds (Expo Go, or a dev build older than the installed expo-file-system)
+    // refuse to share any file. Fall back to the system print screen, which has
+    // "Save as PDF" and its own share button and needs no file access.
+    if (!/not allowed to read|permission/i.test(String((e as Error)?.message))) throw e;
+    await Print.printAsync({ html });
   }
 }
 

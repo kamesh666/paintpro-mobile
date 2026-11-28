@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/data/kvStore';
 import { supabase } from '@/data/supabase';
 import { queryClient } from '@/data/queryClient';
 import { clearLocalData } from '@/data/db';
