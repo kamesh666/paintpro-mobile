@@ -1,7 +1,8 @@
 /**
  * Attendance register logic, pure so it can be tested and matched to the web
  * (AttendanceView.tsx). Same rules as the web:
- * - one attendance row per painter per date; the row carries its site
+ * - one attendance row per painter per date; each painter's row carries its own site and
+ *   work stage (site_stages, saved as stage_id), chosen per painter like the web's register
  * - wage_for_day = round(daily_wage × shift_count), unless edited by hand
  * - casual work has no site (site_id = null, is_casual_work = true)
  */
@@ -20,13 +21,14 @@ export const SHIFT_OPTIONS: { value: Shift; label: string; spoken: string }[] = 
   { value: 2, label: '2', spoken: '2 shifts' },
 ];
 
-/** Where the register is pointed: a site id, or casual work. */
+/** The default place for painters marked from now on: a site id, or casual work. */
 export type Target = { kind: 'site'; siteId: string } | { kind: 'casual' };
 
 export type Draft = {
   labourId: string;
   shift: Shift;
   siteId: string | null; // null = casual
+  stageId: string | null; // site_stages.id; null = general work
   wage: number;
   customWage: boolean;
   notes: string;
@@ -53,30 +55,47 @@ export function buildDrafts(labours: LabourRow[], savedForDate: AttendanceRow[],
     out[l.id] = s
       ? {
           labourId: l.id, shift: asShift(s.shift_count), siteId: s.is_casual_work ? null : s.site_id,
+          stageId: s.is_casual_work ? null : s.stage_id,
           wage: s.wage_for_day, customWage: s.wage_for_day !== calcWage(l.daily_wage, s.shift_count),
           notes: s.notes ?? '', saved: s,
         }
-      : { labourId: l.id, shift: 0, siteId: targetSite(target), wage: 0, customWage: false, notes: '', saved: null };
+      : { labourId: l.id, shift: 0, siteId: targetSite(target), stageId: null, wage: 0, customWage: false, notes: '', saved: null };
   }
   return out;
 }
 
-/** Marking a painter here moves them to the register's site (one row per painter per day). */
-export function setShift(drafts: Drafts, labour: LabourRow, shift: Shift, target: Target): Drafts {
+/** Shift only: the painter keeps the site and stage on their row (pick those per painter). */
+export function setShift(drafts: Drafts, labour: LabourRow, shift: Shift): Drafts {
   const d = drafts[labour.id];
   if (!d) return drafts;
   // Same as the web: a hand-edited wage survives a shift change, and is cleared by Absent.
   const keepCustom = d.customWage && shift > 0;
   return {
     ...drafts,
-    [labour.id]: {
-      ...d,
-      shift,
-      siteId: shift > 0 ? targetSite(target) : d.siteId,
-      wage: keepCustom ? d.wage : calcWage(labour.daily_wage, shift),
-      customWage: keepCustom,
-    },
+    [labour.id]: { ...d, shift, wage: keepCustom ? d.wage : calcWage(labour.daily_wage, shift), customWage: keepCustom },
   };
+}
+
+/** Painter's site (null = casual work). The stage belongs to a site, so it resets (web: handleSiteChange). */
+export function setSite(drafts: Drafts, labourId: string, siteId: string | null): Drafts {
+  const d = drafts[labourId];
+  if (!d || d.siteId === siteId) return drafts;
+  return { ...drafts, [labourId]: { ...d, siteId, stageId: null } };
+}
+
+export function setStage(drafts: Drafts, labourId: string, stageId: string | null): Drafts {
+  const d = drafts[labourId];
+  return d && d.siteId !== null ? { ...drafts, [labourId]: { ...d, stageId } } : drafts;
+}
+
+/** Changing the default site moves only painters not yet marked and with nothing saved. */
+export function setDefaultPlace(drafts: Drafts, target: Target): Drafts {
+  const site = targetSite(target);
+  let next = drafts;
+  for (const d of Object.values(drafts)) {
+    if (d.shift === 0 && !d.saved && d.siteId !== site) next = { ...next, [d.labourId]: { ...d, siteId: site, stageId: null } };
+  }
+  return next;
 }
 
 export function setCustomWage(drafts: Drafts, labourId: string, wage: number | null, dailyWage: number): Drafts {
@@ -93,51 +112,45 @@ export function setNotes(drafts: Drafts, labourId: string, notes: string): Draft
   return d ? { ...drafts, [labourId]: { ...d, notes } } : drafts;
 }
 
-/** Is this painter shown as working at the register's site/casual? */
-export function isHere(d: Draft, target: Target): boolean {
-  return d.shift > 0 && d.siteId === targetSite(target);
-}
-
-/** Marked today, but somewhere else. */
-export function isElsewhere(d: Draft, target: Target): boolean {
-  return d.shift > 0 && d.siteId !== targetSite(target);
-}
-
 /**
- * Copy shifts from other rows (yesterday's attendance, or the crew plan) for
- * the register's site only. Painters already marked elsewhere today are left alone.
+ * Copy shifts and sites from other rows (yesterday's attendance, or the crew plan).
+ * Painters already marked today are left alone; rows for sites this user can't mark are skipped.
  */
 export function copyInto(
   drafts: Drafts,
   labours: LabourRow[],
-  source: { labour_id: string; shift_count: number; site_id: string | null; is_casual_work?: boolean }[],
-  target: Target,
+  source: { labour_id: string; shift_count: number; site_id: string | null; is_casual_work?: boolean; stage_id?: string | null }[],
+  allowedSites: Set<string>,
 ): { drafts: Drafts; copied: number } {
-  const want = targetSite(target);
   const byId = new Map(labours.map((l) => [l.id, l]));
   let next = drafts;
   let copied = 0;
   for (const s of source) {
     const site = s.is_casual_work ? null : s.site_id;
-    if (site !== want) continue;
+    if (site !== null && !allowedSites.has(site)) continue;
     const l = byId.get(s.labour_id);
     const d = next[s.labour_id];
-    if (!l || !d || isElsewhere(d, target)) continue;
-    next = setShift(next, l, asShift(s.shift_count), target);
+    if (!l || !d || d.shift > 0 || s.shift_count <= 0) continue;
+    next = setShift(next, l, asShift(s.shift_count));
+    next = setSite(next, l.id, site);
+    if (site !== null && s.stage_id) next = setStage(next, l.id, s.stage_id);
     copied += 1;
   }
   return { drafts: next, copied };
 }
 
-export function summary(drafts: Drafts, target: Target) {
+/** The whole day, every site (web shows the same). */
+export function summary(drafts: Drafts) {
   let present = 0, shifts = 0, wages = 0;
+  const places = new Set<string>();
   for (const d of Object.values(drafts)) {
-    if (!isHere(d, target)) continue;
+    if (d.shift <= 0) continue;
     present += 1;
     shifts += d.shift;
     wages += d.wage;
+    places.add(d.siteId ?? 'casual');
   }
-  return { present, shifts, wages };
+  return { present, shifts, wages, places: places.size };
 }
 
 export type AttendanceUpsert = Omit<AttendanceRow, 'created_at'>;
@@ -164,8 +177,10 @@ export function diffForSave(
     }
     const casual = d.siteId === null;
     const notes = d.notes.trim() || null;
+    const stageId = casual ? null : d.stageId;
     const sameSite = s && (s.is_casual_work ? null : s.site_id) === d.siteId;
-    const unchanged = s && sameSite && s.shift_count === d.shift && s.wage_for_day === d.wage && (s.notes ?? null) === notes;
+    const unchanged = s && sameSite && s.shift_count === d.shift && s.wage_for_day === d.wage && (s.notes ?? null) === notes
+      && (s.stage_id ?? null) === stageId;
     if (unchanged) continue;
     ops.push({
       op: 'upsert',
@@ -180,8 +195,8 @@ export function diffForSave(
         wage_for_day: d.wage,
         is_casual_work: casual,
         notes,
-        // A stage belongs to a site: keep it only if the painter stays on the same site.
-        stage_id: sameSite ? s!.stage_id : null,
+        stage_id: stageId,
+        // Trade-plan stage (set on the web): keep it only if the painter stays on the same site.
         work_stage_id: sameSite ? s!.work_stage_id : null,
         work_stage_name: sameSite ? s!.work_stage_name : null,
       },

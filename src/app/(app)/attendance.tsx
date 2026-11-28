@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { addDays, format, isAfter, startOfDay, startOfWeek, subDays } from 'date-fns';
 import { useWorkspace } from '@/auth/AuthProvider';
 import { useSites } from '@/data/repositories/sitesRepo';
 import { useAttendanceDay, useCrewDay, useLabours, useSaveAttendanceDay } from '@/data/repositories/fieldRepos';
+import { useSiteLedger } from '@/data/repositories/siteRepos';
 import { useSync } from '@/data/SyncProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { font, radius } from '@/theme/tokens';
@@ -19,7 +20,7 @@ import { Card, EmptyState } from '@/components/Surfaces';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
 import { DayStrip, MIN_ROW, ShiftChips } from '@/features/attendance/components';
 import {
-  activePainters, buildDrafts, calcWage, copyInto, isDirty, isElsewhere, setCustomWage, setNotes, setShift, summary,
+  activePainters, buildDrafts, calcWage, copyInto, isDirty, setCustomWage, setDefaultPlace, setNotes, setShift, setSite, setStage, summary,
   type Drafts, type LabourRow, type Shift, type Target,
 } from '@/features/attendance/register';
 
@@ -43,7 +44,20 @@ export default function AttendanceScreen() {
   const yesterday = useAttendanceDay(iso(subDays(day, 1)));
   const save = useSaveAttendanceDay(date);
 
+  const ledger = useSiteLedger();
   const ongoing = useMemo(() => (sites.data ?? []).filter((s) => s.status === 'Ongoing'), [sites.data]);
+  // Work stages per site (site_stages), for the per-painter stage picker, like the web.
+  const stagesBySite = useMemo(() => {
+    const m = new Map<string, { id: string; name: string; order_index: number }[]>();
+    for (const st of ledger.data?.stages ?? []) {
+      const list = m.get(st.site_id) ?? [];
+      list.push(st);
+      m.set(st.site_id, list);
+    }
+    m.forEach((l) => l.sort((a, b) => a.order_index - b.order_index));
+    return m;
+  }, [ledger.data]);
+  const stageName = useMemo(() => new Map((ledger.data?.stages ?? []).map((st) => [st.id, `${st.order_index}. ${st.name}`])), [ledger.data]);
   const siteName = useMemo(() => new Map((sites.data ?? []).map((s) => [s.id, s.site_name])), [sites.data]);
   const [target, setTarget] = useState<Target | null>(null);
   useEffect(() => {
@@ -66,10 +80,11 @@ export default function AttendanceScreen() {
   }, [labours.data, saved.data, target, date]);
 
   const dirty = isDirty(drafts, date);
-  const totals = target ? summary(drafts, target) : { present: 0, shifts: 0, wages: 0 };
+  const totals = summary(drafts);
 
   const [pickSite, setPickSite] = useState(false);
   const [editRow, setEditRow] = useState<LabourRow | null>(null);
+  const [placeRow, setPlaceRow] = useState<LabourRow | null>(null);
   const [offlineSheet, setOfflineSheet] = useState<{ present: number; shifts: number; wages: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -93,25 +108,22 @@ export default function AttendanceScreen() {
   };
 
   const onShift = useCallback((labour: LabourRow, s: Shift) => {
-    if (!target) return;
     Haptics.selectionAsync().catch(() => {});
-    edit((d) => setShift(d, labour, s, target));
-  }, [edit, target]);
+    edit((d) => setShift(d, labour, s));
+  }, [edit]);
 
   const copy = (source: 'plan' | 'yesterday') => {
-    if (!target) return;
     const rows = source === 'plan' ? crew.data : yesterday.data;
     if (!rows) return setNotice(source === 'plan' ? 'Crew plan not loaded yet.' : 'Yesterday not loaded yet.');
-    const r = copyInto(drafts, painters, rows, target);
+    const r = copyInto(drafts, painters, rows, new Set(ongoing.map((x) => x.id)));
     if (r.copied > 0) edit(() => r.drafts);
     const from = source === 'plan' ? 'the crew plan' : 'yesterday';
     setNotice(r.copied > 0
       ? `Copied ${r.copied} ${r.copied === 1 ? 'painter' : 'painters'} from ${from}. Check, then save.`
-      : `Nothing to copy from ${from} for this site.`);
+      : `Nothing new to copy from ${from}.`);
   };
 
   const onSave = async () => {
-    if (!target) return;
     try {
       const r = await save.mutateAsync(drafts);
       editing.current = false;
@@ -124,25 +136,36 @@ export default function AttendanceScreen() {
   };
 
   const targetLabel = !target ? '…' : target.kind === 'casual' ? 'Casual work' : siteName.get(target.siteId) ?? 'Site';
+  const placeLabel = (siteId: string | null, stageId: string | null) =>
+    siteId === null ? 'Casual work' : `${siteName.get(siteId) ?? 'Site'}${stageId && stageName.get(stageId) ? ` · ${stageName.get(stageId)}` : ''}`;
 
   const renderRow = useCallback(({ item: l }: { item: LabourRow }) => {
     const d = drafts[l.id];
-    if (!d || !target) return null;
-    const away = isElsewhere(d, target);
-    const sub = away
-      ? `At ${d.siteId ? siteName.get(d.siteId) ?? 'another site' : 'casual work'} · ${d.shift} shift`
-      : `${l.role} · ${formatINR(d.shift > 0 ? d.wage : l.daily_wage)}${d.customWage ? ' (edited)' : ''}${d.notes ? ' · note' : ''}`;
+    if (!d) return null;
+    const sub = `${l.role} · ${formatINR(d.shift > 0 ? d.wage : l.daily_wage)}${d.customWage ? ' (edited)' : ''}${d.notes ? ' · note' : ''}`;
+    const place = placeLabel(d.siteId, d.stageId);
     return (
-      <View style={[styles.row, { backgroundColor: colors.surface, borderBottomColor: colors.rowLine }]}>
-        <Pressable style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }} onPress={() => setEditRow(l)}
-          accessibilityRole="button" accessibilityLabel={`${l.name}, ${sub}. Edit wage or note`}>
-          <AppText variant="bodyMedium" numberOfLines={1}>{l.name}</AppText>
-          <AppText variant="caption" numberOfLines={1} tone={away ? 'warn' : 'ink3'}>{sub}</AppText>
-        </Pressable>
-        <ShiftChips name={l.name} value={away ? null : d.shift} onChange={(s) => onShift(l, s)} />
+      <View style={[styles.rowWrap, { backgroundColor: colors.surface, borderBottomColor: colors.rowLine }]}>
+        <View style={styles.row}>
+          <Pressable style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }} onPress={() => setEditRow(l)}
+            accessibilityRole="button" accessibilityLabel={`${l.name}, ${sub}. Edit wage or note`}>
+            <AppText variant="bodyMedium" numberOfLines={1}>{l.name}</AppText>
+            <AppText variant="caption" numberOfLines={1}>{sub}</AppText>
+          </Pressable>
+          <ShiftChips name={l.name} value={d.shift} onChange={(s) => onShift(l, s)} />
+        </View>
+        {d.shift > 0 ? (
+          <Pressable onPress={() => setPlaceRow(l)} accessibilityRole="button" accessibilityLabel={`${l.name} works at ${place}. Change site or work stage`}
+            style={[styles.place, { backgroundColor: colors.wash, borderColor: colors.line }]}>
+            <Icon name="sites" size={15} color={colors.ink2} strokeWidth={2} />
+            <AppText numberOfLines={1} style={{ flex: 1, fontSize: 13, color: colors.ink2 }}>{place}</AppText>
+            <Icon name="chevronDown" size={14} color={colors.ink3} strokeWidth={2} />
+          </Pressable>
+        ) : null}
       </View>
     );
-  }, [colors, drafts, onShift, siteName, target]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colors, drafts, onShift, siteName, stageName]);
 
   const loading = labours.isPending || saved.isPending || sites.isPending;
   const loadError = labours.error || saved.error;
@@ -165,9 +188,12 @@ export default function AttendanceScreen() {
       </View>
 
       <View style={styles.tools}>
-        <Pressable onPress={() => setPickSite(true)} accessibilityRole="button" accessibilityLabel={`Site: ${targetLabel}. Change site`}
+        <Pressable onPress={() => setPickSite(true)} accessibilityRole="button" accessibilityLabel={`New marks go to ${targetLabel}. Change`}
           style={[styles.picker, { backgroundColor: colors.surface, borderColor: colors.line2 }]}>
-          <AppText variant="bodyMedium" numberOfLines={1} style={{ flex: 1 }}>{targetLabel}</AppText>
+          <View style={{ flex: 1 }}>
+            <AppText style={{ fontSize: 11, lineHeight: 13, color: colors.ink3 }}>New marks go to</AppText>
+            <AppText variant="bodyMedium" numberOfLines={1}>{targetLabel}</AppText>
+          </View>
           <Icon name="chevronDown" size={16} color={colors.ink} strokeWidth={2} />
         </Pressable>
         <Button title="Copy plan" variant="secondary" compact onPress={() => copy('plan')} style={{ minHeight: 40 }} />
@@ -194,21 +220,26 @@ export default function AttendanceScreen() {
       )}
 
       <View style={[styles.foot, { backgroundColor: colors.surface, borderTopColor: colors.line }]}>
-        <View style={{ flex: 1 }} accessible accessibilityLabel={`${totals.present} present, ${totals.shifts} shifts, wages ${formatINR(totals.wages)}`}>
+        <View style={{ flex: 1 }} accessible accessibilityLabel={`${totals.present} present at ${totals.places} ${totals.places === 1 ? 'place' : 'places'}, ${totals.shifts} shifts, wages ${formatINR(totals.wages)}`}>
           <AppText variant="title3"><AppText variant="title3" numeric>{totals.present}</AppText> present · <AppText variant="title3" numeric>{fmtShifts(totals.shifts)}</AppText> shifts</AppText>
-          <AppText variant="caption">Wages <AppText variant="caption" numeric style={{ fontFamily: font.semibold, color: colors.ink }}>{formatINR(totals.wages)}</AppText></AppText>
+          <AppText variant="caption">Wages <AppText variant="caption" numeric style={{ fontFamily: font.semibold, color: colors.ink }}>{formatINR(totals.wages)}</AppText>
+            {totals.places > 1 ? ` · ${totals.places} sites` : ''}</AppText>
         </View>
         <Button title={dirty ? 'Save day' : 'Saved'} onPress={onSave} loading={save.isPending} disabled={!dirty} />
       </View>
 
-      <Sheet visible={pickSite} onClose={() => setPickSite(false)} title="Mark attendance for">
+      <Sheet visible={pickSite} onClose={() => setPickSite(false)} title="New marks go to">
         <View style={{ gap: 2 }}>
           {[...ongoing.map((s) => ({ t: { kind: 'site', siteId: s.id } as Target, label: s.site_name, sub: s.client_name })),
             { t: { kind: 'casual' } as Target, label: 'Casual work', sub: 'Not billed to a site' }].map(({ t, label, sub }) => {
             const on = target && JSON.stringify(t) === JSON.stringify(target);
             return (
               <Pressable key={label + (t.kind === 'site' ? t.siteId : '')} accessibilityRole="radio" accessibilityState={{ selected: !!on }}
-                onPress={() => { setTarget(t); setPickSite(false); setNotice(null); }}
+                onPress={() => {
+                  setTarget(t);
+                  if (editing.current) setDrafts((d) => setDefaultPlace(d, t));
+                  setPickSite(false); setNotice(null);
+                }}
                 style={[styles.option, on && { backgroundColor: colors.accWash }]}>
                 <View style={{ flex: 1 }}>
                   <AppText variant="bodyMedium" style={on ? { color: colors.accWashInk } : undefined}>{label}</AppText>
@@ -219,8 +250,14 @@ export default function AttendanceScreen() {
             );
           })}
           {ongoing.length === 0 ? <AppText variant="caption">No ongoing sites you can see.</AppText> : null}
+          <AppText variant="caption" style={{ marginTop: 6 }}>Painters you mark get this site. Change any painter's site or work stage on their row.</AppText>
         </View>
       </Sheet>
+
+      <PlaceSheet labour={placeRow} draft={placeRow ? drafts[placeRow.id] : undefined} sites={ongoing} stagesBySite={stagesBySite}
+        onClose={() => setPlaceRow(null)}
+        onSite={(id, site) => edit((d) => setSite(d, id, site))}
+        onStage={(id, stage) => edit((d) => setStage(d, id, stage))} />
 
       <RowSheet labour={editRow} drafts={drafts} onClose={() => setEditRow(null)}
         onWage={(id, wage, daily) => edit((d) => setCustomWage(d, id, wage, daily))}
@@ -234,7 +271,7 @@ export default function AttendanceScreen() {
           <View style={{ flex: 1 }}>
             <AppText variant="title2" accessibilityRole="header">Saved on this phone</AppText>
             <AppText variant="caption" style={{ fontSize: 14, lineHeight: 20, marginTop: 2 }}>
-              No internet right now. {format(day, 'EEEE')}'s attendance for {targetLabel} will upload by itself when you're back online.
+              No internet right now. {format(day, 'EEEE')}'s attendance will upload by itself when you're back online.
             </AppText>
           </View>
         </View>
@@ -255,6 +292,45 @@ export default function AttendanceScreen() {
         </View>
       </Sheet>
     </View>
+  );
+}
+
+/** One painter's site and work stage (web: the Site and Work stage selects on each row). */
+function PlaceSheet({ labour, draft, sites, stagesBySite, onClose, onSite, onStage }: {
+  labour: LabourRow | null; draft: Drafts[string] | undefined;
+  sites: { id: string; site_name: string; client_name: string | null }[];
+  stagesBySite: Map<string, { id: string; name: string; order_index: number }[]>;
+  onClose: () => void; onSite: (labourId: string, siteId: string | null) => void; onStage: (labourId: string, stageId: string | null) => void;
+}) {
+  const { colors } = useTheme();
+  if (!labour || !draft) return <Sheet visible={false} onClose={onClose}><View /></Sheet>;
+  const stages = draft.siteId ? stagesBySite.get(draft.siteId) ?? [] : [];
+  const opt = (key: string, label: string, sub: string | null, on: boolean, onPress: () => void) => (
+    <Pressable key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={onPress}
+      style={[styles.option, { minHeight: 48 }, on && { backgroundColor: colors.accWash }]}>
+      <View style={{ flex: 1 }}>
+        <AppText variant="bodyMedium" style={on ? { color: colors.accWashInk } : undefined}>{label}</AppText>
+        {sub ? <AppText variant="caption">{sub}</AppText> : null}
+      </View>
+      {on ? <Icon name="check" color={colors.accWashInk} strokeWidth={2.2} /> : null}
+    </Pressable>
+  );
+  return (
+    <Sheet visible onClose={onClose} title={labour.name}>
+      <ScrollView style={{ maxHeight: 460 }}>
+        <AppText variant="label" style={{ marginBottom: 4 }}>Site</AppText>
+        {sites.map((s) => opt(s.id, s.site_name, s.client_name, draft.siteId === s.id, () => onSite(labour.id, s.id)))}
+        {opt('casual', 'Casual work', 'Not billed to a site', draft.siteId === null, () => onSite(labour.id, null))}
+        {stages.length ? (
+          <>
+            <AppText variant="label" style={{ marginTop: 14, marginBottom: 4 }}>Work stage</AppText>
+            {opt('general', 'General work', null, draft.stageId === null, () => onStage(labour.id, null))}
+            {stages.map((st) => opt(st.id, `${st.order_index}. ${st.name}`, null, draft.stageId === st.id, () => onStage(labour.id, st.id)))}
+          </>
+        ) : null}
+      </ScrollView>
+      <Button title="Done" onPress={onClose} />
+    </Sheet>
   );
 }
 
@@ -300,7 +376,9 @@ const styles = StyleSheet.create({
   weekBtn: { width: 32, height: 58, alignItems: 'center', justifyContent: 'center' },
   tools: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
   picker: { flex: 1, minHeight: 40, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8, minHeight: MIN_ROW, borderBottomWidth: 1 },
+  rowWrap: { paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_ROW - 16 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 10, borderRadius: radius.control, borderWidth: 1 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 1 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 56, borderRadius: radius.control },
   offIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
