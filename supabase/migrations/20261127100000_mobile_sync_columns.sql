@@ -1,4 +1,6 @@
 -- PaintPro Mobile · Phase 0 · delta sync support
+-- APPLIED to production 28 Nov 2026 (mobile_sync_columns). The created_at backfill was removed
+-- before applying: it would have fired trg_sync_attendance_stage_burn on every attendance row.
 -- Adds updated_at (kept current by a trigger) to every synced table and a
 -- deleted_rows log so phones can drop rows deleted elsewhere.
 -- Additive only: no existing column, row or policy is changed.
@@ -21,18 +23,14 @@ declare
     'labours','materials','organization_members','organizations','profiles','sites',
     'site_expenses','site_measurements','site_photos','site_stages','site_trade_stage_plans',
     'weekly_payments'];
-  has_created boolean;
 begin
   foreach t in array synced loop
     if not exists (select 1 from information_schema.columns
                    where table_schema = 'public' and table_name = t and column_name = 'updated_at') then
+      -- Existing rows get the migration time. No backfill from created_at on purpose: an
+      -- UPDATE over every row would fire existing update triggers (attendance has
+      -- trg_sync_attendance_stage_burn, which recomputes trade-stage shift burn).
       execute format('alter table public.%I add column updated_at timestamptz not null default now()', t);
-      select exists (select 1 from information_schema.columns
-                     where table_schema = 'public' and table_name = t and column_name = 'created_at')
-        into has_created;
-      if has_created then
-        execute format('update public.%I set updated_at = created_at', t);
-      end if;
     end if;
     execute format('drop trigger if exists %I on public.%I', t || '_set_updated_at', t);
     execute format('create trigger %I before update on public.%I for each row execute function public.set_updated_at()',

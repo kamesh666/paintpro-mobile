@@ -26,7 +26,8 @@ const config: ExpoConfig = {
   android: {
     package: bundleId[variant],
     adaptiveIcon: {
-      backgroundColor: '#142033',
+      // Logo: "Roller P" from the PaintPro App Logo canvas. Monsoon Blue behind the roller.
+      backgroundColor: '#2F5F98',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',

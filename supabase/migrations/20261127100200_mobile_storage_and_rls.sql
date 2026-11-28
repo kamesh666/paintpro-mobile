@@ -1,4 +1,5 @@
 -- PaintPro Mobile · Phase 0 · storage buckets and RLS changes
+-- APPLIED to production 28 Nov 2026 (mobile_storage_and_rls). Items in section 3 are still open.
 -- REVIEW BEFORE APPLYING: parts of this change who can see what.
 
 -- 1. Private buckets, read through signed URLs (§3.3) ------------------------

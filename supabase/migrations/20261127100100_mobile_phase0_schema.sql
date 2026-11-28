@@ -1,4 +1,5 @@
 -- PaintPro Mobile · Phase 0 · schema additions for the mobile app
+-- APPLIED to production 28 Nov 2026 (mobile_phase0_schema).
 -- Additive: new columns, indexes, a unique index on attendance and new RPCs.
 -- Checked against production on 27 Nov 2026: no duplicate (labour_id, date, site_id)
 -- attendance rows exist, and the web app keeps one row per painter per day.
