@@ -17,6 +17,7 @@ import { Banner, Screen, Segmented } from '@/components/Chrome';
 import { Card, EmptyState, ListGroup, ListRow } from '@/components/Surfaces';
 import { calculateMeasurementTotals, newCategory, parseCategories, quotationHtml, unitLabel } from '../estimate';
 import type { SiteRow } from '../logic';
+import { AiMeasureSheet } from '../AiMeasureSheet';
 
 const num = (s: string) => Number(s.replace(/[,₹\s]/g, '')) || 0;
 const fmt = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -33,6 +34,7 @@ export function EstimateTab({ site }: { site: SiteRow }) {
   const [tax, setTax] = useState('0');
   const [dirty, setDirty] = useState(false);
   const [editing, setEditing] = useState<MeasurementCategory | null>(null);
+  const [ai, setAi] = useState(false);
 
   useEffect(() => {
     if (q.data === undefined || dirty) return;
@@ -79,7 +81,7 @@ export function EstimateTab({ site }: { site: SiteRow }) {
         ) : null}
         <View style={{ flexDirection: 'row', paddingHorizontal: 16, gap: 8 }}>
           <Button title="Work" icon="plus" variant="secondary" compact onPress={add} />
-          <AppText variant="caption" style={{ flex: 1, alignSelf: 'center' }}>Measure from photo arrives with AI in Phase 4.</AppText>
+          <Button title="Measure from photo" icon="camera" variant="secondary" compact onPress={() => setAi(true)} />
         </View>
         {e.categories.length === 0 ? <EmptyState title="No estimate yet" body="Add the work (interior, exterior, grills…) with area and rate." /> : (
           <ListGroup>
@@ -110,6 +112,7 @@ export function EstimateTab({ site }: { site: SiteRow }) {
       </View>
       <CategorySheet cat={editing} onClose={() => setEditing(null)} onSave={(c) => { update(c); setEditing(null); }}
         onDelete={(id) => { remove(id); setEditing(null); }} />
+      <AiMeasureSheet visible={ai} onClose={() => setAi(false)} onAdd={(c) => { setCats((l) => [...l, ...c]); setDirty(true); }} />
     </View>
   );
 }

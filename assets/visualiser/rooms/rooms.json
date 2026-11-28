@@ -1,0 +1,474 @@
+{
+  "version": 1,
+  "rooms": [
+    {
+      "id": "bedroom-sage",
+      "name": "Bedroom (sage wall)",
+      "category": "Bedroom",
+      "width": 1536,
+      "height": 1024,
+      "base": "base.jpg",
+      "thumb": "thumb.jpg",
+      "surfaces": [
+        {
+          "id": "accent-wall",
+          "name": "Accent wall (left)",
+          "mask": "accent-wall.png"
+        },
+        {
+          "id": "back-wall",
+          "name": "Window wall",
+          "mask": "back-wall.png"
+        },
+        {
+          "id": "right-wall",
+          "name": "Door wall (right)",
+          "mask": "right-wall.png"
+        },
+        {
+          "id": "ceiling",
+          "name": "Ceiling",
+          "mask": "ceiling.png"
+        }
+      ],
+      "schemes": [
+        {
+          "name": "Sage & Ivory",
+          "thumb": "schemes/sage-ivory.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Asian Paints",
+              "code": "K151",
+              "name": "Darjeeling Green-N",
+              "hex": "#728D6D"
+            },
+            "back-wall": {
+              "brand": "Asian Paints",
+              "code": "0942",
+              "name": "Daybreak",
+              "hex": "#F0E6D2"
+            },
+            "right-wall": {
+              "brand": "Asian Paints",
+              "code": "0942",
+              "name": "Daybreak",
+              "hex": "#F0E6D2"
+            },
+            "ceiling": {
+              "brand": "Asian Paints",
+              "code": "L161",
+              "name": "Absolute White",
+              "hex": "#F3F2EC"
+            }
+          }
+        },
+        {
+          "name": "Teal & Sand",
+          "thumb": "schemes/teal-sand.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Berger",
+              "code": "4A1024",
+              "name": "Nature's Hideaway",
+              "hex": "#26565E"
+            },
+            "back-wall": {
+              "brand": "Berger",
+              "code": "7T1571",
+              "name": "Irish Linen",
+              "hex": "#E8D8BD"
+            },
+            "right-wall": {
+              "brand": "Berger",
+              "code": "7T1571",
+              "name": "Irish Linen",
+              "hex": "#E8D8BD"
+            },
+            "ceiling": {
+              "brand": "Berger",
+              "code": "1P1917",
+              "name": "Morning Drizzle",
+              "hex": "#F8F3EA"
+            }
+          }
+        },
+        {
+          "name": "Terracotta Warmth",
+          "thumb": "schemes/terracotta-warmth.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Birla Opus",
+              "code": "YR 2111",
+              "name": "Baked clay",
+              "hex": "#AF6447"
+            },
+            "back-wall": {
+              "brand": "Birla Opus",
+              "code": "WW 0079",
+              "name": "Ice pinnacles",
+              "hex": "#F2E2CD"
+            },
+            "right-wall": {
+              "brand": "Birla Opus",
+              "code": "WW 0079",
+              "name": "Ice pinnacles",
+              "hex": "#F2E2CD"
+            },
+            "ceiling": {
+              "brand": "Birla Opus",
+              "code": "WW 0142",
+              "name": "Chandni",
+              "hex": "#F4F1E9"
+            }
+          }
+        },
+        {
+          "name": "Modern Grey",
+          "thumb": "schemes/modern-grey.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Nerolac",
+              "code": "5019",
+              "name": "Path Less Travelled",
+              "hex": "#515256"
+            },
+            "back-wall": {
+              "brand": "Nerolac",
+              "code": "5006",
+              "name": "In a Flash",
+              "hex": "#E3E3E0"
+            },
+            "right-wall": {
+              "brand": "Nerolac",
+              "code": "5006",
+              "name": "In a Flash",
+              "hex": "#E3E3E0"
+            },
+            "ceiling": {
+              "brand": "Nerolac",
+              "code": "W-131",
+              "name": "White Essence",
+              "hex": "#F1F0EB"
+            }
+          }
+        },
+        {
+          "name": "Dusty Blue",
+          "thumb": "schemes/dusty-blue.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Nippon",
+              "code": "NP N 1966 P",
+              "name": "Blue Collar",
+              "hex": "#757F91"
+            },
+            "back-wall": {
+              "brand": "Nippon",
+              "code": "NP OW 1082 P",
+              "name": "Ash White",
+              "hex": "#E7E4DA"
+            },
+            "right-wall": {
+              "brand": "Nippon",
+              "code": "NP OW 1082 P",
+              "name": "Ash White",
+              "hex": "#E7E4DA"
+            },
+            "ceiling": {
+              "brand": "Nippon",
+              "code": "NP OW 1001 P",
+              "name": "Whispering White",
+              "hex": "#FBF6E7"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "living-sage",
+      "name": "Living room (TV wall)",
+      "category": "Living Room",
+      "width": 1536,
+      "height": 1024,
+      "base": "base.jpg",
+      "thumb": "thumb.jpg",
+      "surfaces": [
+        {
+          "id": "accent-wall",
+          "name": "TV accent wall (left)",
+          "mask": "accent-wall.png"
+        },
+        {
+          "id": "back-wall",
+          "name": "Door & window wall",
+          "mask": "back-wall.png"
+        },
+        {
+          "id": "right-wall",
+          "name": "Picture wall (right)",
+          "mask": "right-wall.png"
+        },
+        {
+          "id": "ceiling",
+          "name": "Ceiling",
+          "mask": "ceiling.png"
+        }
+      ],
+      "schemes": [
+        {
+          "name": "Sage & Ivory",
+          "thumb": "schemes/sage-ivory.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Asian Paints",
+              "code": "K151",
+              "name": "Darjeeling Green-N",
+              "hex": "#728D6D"
+            },
+            "back-wall": {
+              "brand": "Asian Paints",
+              "code": "0942",
+              "name": "Daybreak",
+              "hex": "#F0E6D2"
+            },
+            "right-wall": {
+              "brand": "Asian Paints",
+              "code": "0942",
+              "name": "Daybreak",
+              "hex": "#F0E6D2"
+            },
+            "ceiling": {
+              "brand": "Asian Paints",
+              "code": "L161",
+              "name": "Absolute White",
+              "hex": "#F3F2EC"
+            }
+          }
+        },
+        {
+          "name": "Teal & Sand",
+          "thumb": "schemes/teal-sand.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Berger",
+              "code": "4A1024",
+              "name": "Nature's Hideaway",
+              "hex": "#26565E"
+            },
+            "back-wall": {
+              "brand": "Berger",
+              "code": "7T1571",
+              "name": "Irish Linen",
+              "hex": "#E8D8BD"
+            },
+            "right-wall": {
+              "brand": "Berger",
+              "code": "7T1571",
+              "name": "Irish Linen",
+              "hex": "#E8D8BD"
+            },
+            "ceiling": {
+              "brand": "Berger",
+              "code": "1P1917",
+              "name": "Morning Drizzle",
+              "hex": "#F8F3EA"
+            }
+          }
+        },
+        {
+          "name": "Terracotta Warmth",
+          "thumb": "schemes/terracotta-warmth.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Birla Opus",
+              "code": "YR 2111",
+              "name": "Baked clay",
+              "hex": "#AF6447"
+            },
+            "back-wall": {
+              "brand": "Birla Opus",
+              "code": "WW 0079",
+              "name": "Ice pinnacles",
+              "hex": "#F2E2CD"
+            },
+            "right-wall": {
+              "brand": "Birla Opus",
+              "code": "WW 0079",
+              "name": "Ice pinnacles",
+              "hex": "#F2E2CD"
+            },
+            "ceiling": {
+              "brand": "Birla Opus",
+              "code": "WW 0142",
+              "name": "Chandni",
+              "hex": "#F4F1E9"
+            }
+          }
+        },
+        {
+          "name": "Modern Grey",
+          "thumb": "schemes/modern-grey.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Nerolac",
+              "code": "5019",
+              "name": "Path Less Travelled",
+              "hex": "#515256"
+            },
+            "back-wall": {
+              "brand": "Nerolac",
+              "code": "5006",
+              "name": "In a Flash",
+              "hex": "#E3E3E0"
+            },
+            "right-wall": {
+              "brand": "Nerolac",
+              "code": "5006",
+              "name": "In a Flash",
+              "hex": "#E3E3E0"
+            },
+            "ceiling": {
+              "brand": "Nerolac",
+              "code": "W-131",
+              "name": "White Essence",
+              "hex": "#F1F0EB"
+            }
+          }
+        },
+        {
+          "name": "Dusty Blue",
+          "thumb": "schemes/dusty-blue.jpg",
+          "colours": {
+            "accent-wall": {
+              "brand": "Nippon",
+              "code": "NP N 1966 P",
+              "name": "Blue Collar",
+              "hex": "#757F91"
+            },
+            "back-wall": {
+              "brand": "Nippon",
+              "code": "NP OW 1082 P",
+              "name": "Ash White",
+              "hex": "#E7E4DA"
+            },
+            "right-wall": {
+              "brand": "Nippon",
+              "code": "NP OW 1082 P",
+              "name": "Ash White",
+              "hex": "#E7E4DA"
+            },
+            "ceiling": {
+              "brand": "Nippon",
+              "code": "NP OW 1001 P",
+              "name": "Whispering White",
+              "hex": "#FBF6E7"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "living-room",
+      "name": "Living room",
+      "category": "Living Room",
+      "width": 1280,
+      "height": 854,
+      "base": "base.jpg",
+      "thumb": "thumb.jpg",
+      "surfaces": [
+        {
+          "id": "ceiling",
+          "name": "Ceiling",
+          "mask": "ceiling.png"
+        },
+        {
+          "id": "left-wall",
+          "name": "Left wall",
+          "mask": "left-wall.png"
+        },
+        {
+          "id": "back-wall",
+          "name": "Back wall (accent)",
+          "mask": "back-wall.png"
+        },
+        {
+          "id": "right-wall",
+          "name": "Right wall",
+          "mask": "right-wall.png"
+        },
+        {
+          "id": "skirting",
+          "name": "Skirting & trims",
+          "mask": "skirting.png"
+        }
+      ]
+    },
+    {
+      "id": "bedroom",
+      "name": "Bedroom",
+      "category": "Bedroom",
+      "width": 1280,
+      "height": 854,
+      "base": "base.jpg",
+      "thumb": "thumb.jpg",
+      "surfaces": [
+        {
+          "id": "ceiling",
+          "name": "Ceiling",
+          "mask": "ceiling.png"
+        },
+        {
+          "id": "left-wall",
+          "name": "Left wall",
+          "mask": "left-wall.png"
+        },
+        {
+          "id": "headboard-wall",
+          "name": "Headboard wall (accent)",
+          "mask": "headboard-wall.png"
+        },
+        {
+          "id": "right-wall",
+          "name": "Right wall",
+          "mask": "right-wall.png"
+        }
+      ]
+    },
+    {
+      "id": "house-exterior",
+      "name": "House exterior",
+      "category": "Exterior",
+      "width": 1280,
+      "height": 854,
+      "base": "base.jpg",
+      "thumb": "thumb.jpg",
+      "surfaces": [
+        {
+          "id": "ground-floor",
+          "name": "Ground floor walls",
+          "mask": "ground-floor.png"
+        },
+        {
+          "id": "first-floor",
+          "name": "First floor walls",
+          "mask": "first-floor.png"
+        },
+        {
+          "id": "trims",
+          "name": "Bands & window frames",
+          "mask": "trims.png"
+        },
+        {
+          "id": "columns",
+          "name": "Porch columns",
+          "mask": "columns.png"
+        },
+        {
+          "id": "compound-wall",
+          "name": "Compound wall",
+          "mask": "compound-wall.png"
+        }
+      ]
+    }
+  ]
+}

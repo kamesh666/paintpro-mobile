@@ -3,7 +3,8 @@ import { useRole } from '@/auth/AuthProvider';
 import { TabBar } from '@/components/TabBar';
 import { useTheme } from '@/theme/ThemeProvider';
 
-export const unstable_settings = { initialRouteName: 'today' };
+// Today is the home tab: the app opens on it and Android back returns to it.
+export const unstable_settings = { anchor: 'today' };
 
 /**
  * Five bottom tabs (guide §10). Supervisors can't see payroll, so Pay is
@@ -16,6 +17,7 @@ export default function AppTabs() {
 
   return (
     <Tabs
+      backBehavior="initialRoute"
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.canvas } }}
     >
