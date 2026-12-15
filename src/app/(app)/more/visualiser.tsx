@@ -3,7 +3,7 @@ import { FlatList, Image as RNImage, Pressable, ScrollView, StyleSheet, View, us
 import { useLocalSearchParams } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { Canvas, Fill, Image as SkImage, ImageFormat, ImageShader, Shader, Skia, useCanvasRef, useImage, type SkImage as SkImageT } from '@shopify/react-native-skia';
+import { Canvas, Fill, Image as SkImage, ImageShader, Shader, Skia, useImage, type SkImage as SkImageT } from '@shopify/react-native-skia';
 import { useTheme } from '@/theme/ThemeProvider';
 import { font, radius } from '@/theme/tokens';
 import { AppText } from '@/components/AppText';
@@ -18,6 +18,7 @@ import { useWorkspace } from '@/auth/AuthProvider';
 import { can } from '@/auth/permissions';
 import { ROOMS, RECOLOUR_SKSL, paintList, paintUniform, surfaceAt, type PaintChoice, type Painted, type Room } from '@/features/visualiser/logic';
 import { roomImages } from '@/features/visualiser/roomAssets';
+import { renderShareCard } from '@/features/visualiser/shareCard';
 import { loadBrandCatalogue, searchCatalogue, type BrandColour } from '@shared/services/brandColourCatalogue';
 
 const effect = Skia.RuntimeEffect.Make(RECOLOUR_SKSL);
@@ -42,7 +43,8 @@ export default function Visualiser() {
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const canvas = useCanvasRef();
+  const [sharing, setSharing] = useState(false);
+  const ws = useWorkspace();
   const photo = useImage(roomImages[`${room.id}/${room.base}`]);
 
   const w = width - 32;
@@ -58,24 +60,32 @@ export default function Visualiser() {
   const paint = (c: PaintChoice) => { setPainted((p) => ({ ...p, [active]: c })); setNote(null); };
   const activeSurface = room.surfaces.find((s) => s.id === active);
 
+  // The client-ready picture: business header, painted room, colours used (brand, name, code, hex).
   const snapshot = async () => {
-    const img = await canvas.current?.makeImageSnapshotAsync();
-    if (!img) throw new Error('Could not capture the picture.');
-    const file = new File(Paths.cache, `visualiser-${room.id}-${Date.now()}.jpg`);
+    const bytes = await renderShareCard(room, painted, {
+      name: ws.profile?.business_name || ws.org?.name || ws.displayName,
+      services: ws.profile?.trade_specialization, tagline: ws.profile?.tagline,
+      phone: ws.org?.phone_number || ws.profile?.phone_number, address: ws.org?.address || ws.profile?.address,
+      logoUrl: ws.profile?.logo_url,
+    }, new Date());
+    const file = new File(Paths.cache, `colour-plan-${room.id}-${Date.now()}.jpg`);
     file.create();
-    file.write(img.encodeToBytes(ImageFormat.JPEG, 90));
+    file.write(bytes);
     return file.uri;
   };
   const share = async () => {
-    try { const uri = await snapshot(); await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', dialogTitle: room.name }); }
+    if (!Object.keys(painted).length) { setNote('Paint at least one wall to share the colour plan.'); return; }
+    setSharing(true);
+    try { const uri = await snapshot(); await Sharing.shareAsync(uri, { mimeType: 'image/jpeg', dialogTitle: `Colour plan · ${room.name}` }); }
     catch (e) { setNote((e as Error).message); }
+    finally { setSharing(false); }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <NavBar title="Colour visualiser" right={
-        <Pressable onPress={share} accessibilityRole="button" accessibilityLabel="Share picture" style={{ minHeight: 44, justifyContent: 'center' }}>
-          <AppText tone="acc" style={{ fontFamily: font.semibold }}>Share</AppText>
+        <Pressable onPress={share} disabled={sharing} accessibilityRole="button" accessibilityLabel="Share colour plan" style={{ minHeight: 44, justifyContent: 'center' }}>
+          <AppText tone={sharing ? 'ink3' : 'acc'} style={{ fontFamily: font.semibold }}>{sharing ? 'Making…' : 'Share'}</AppText>
         </Pressable>} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
         <FlatList horizontal data={ROOMS} keyExtractor={(r) => r.id} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}
@@ -90,7 +100,7 @@ export default function Visualiser() {
           onPress={(e) => { const s = surfaceAt(room, e.nativeEvent.locationX / w, e.nativeEvent.locationY / h); if (s) setActive(s.id); }}
           onLongPress={() => setBefore(true)} onPressOut={() => setBefore(false)} delayLongPress={250}
           accessibilityRole="image" accessibilityLabel={`${room.name}. Tap a wall to choose it. Press and hold to see the original.`}>
-          <Canvas ref={canvas} style={{ width: w, height: h, borderRadius: radius.card, overflow: 'hidden' }}>
+          <Canvas style={{ width: w, height: h, borderRadius: radius.card, overflow: 'hidden' }}>
             {photo ? <SkImage image={photo} x={0} y={0} width={w} height={h} fit="fill" /> : null}
             {photo && effect && !before ? room.surfaces.map((s) => painted[s.id]
               ? <Layer key={`${room.id}-${s.id}`} photo={photo} maskSource={roomImages[`${room.id}/${s.mask}`]} w={w} h={h} hex={painted[s.id].hex} ref0={s.ref} />

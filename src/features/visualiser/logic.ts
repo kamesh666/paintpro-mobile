@@ -56,3 +56,18 @@ half4 main(float2 xy) {
   float3 p = clamp(paint * k, 0.0, 1.0);
   return half4(half3(p * a), half(a));
 }`;
+
+export interface UsedColour { surfaces: string[]; hex: string; name: string; brand?: string; code?: string }
+
+/** Colours on the share card: one row per paint, listing every surface it's on, in the room's surface order. */
+export function usedColours(room: Room, painted: Painted): UsedColour[] {
+  const rows: UsedColour[] = [];
+  for (const s of room.surfaces) {
+    const p = painted[s.id];
+    if (!p) continue;
+    const same = rows.find((r) => r.hex.toLowerCase() === p.hex.toLowerCase() && r.name === p.name && r.code === p.code);
+    if (same) same.surfaces.push(s.name);
+    else rows.push({ surfaces: [s.name], hex: p.hex.toUpperCase(), name: p.name, brand: p.brand, code: p.code });
+  }
+  return rows;
+}
