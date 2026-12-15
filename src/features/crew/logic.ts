@@ -100,3 +100,29 @@ export function totalsBySite(rows: CrewRow[], dates: string[], activeIds: Set<st
 }
 
 export const activeLabourIds = (labours: LabourRow[]) => new Set(labours.filter((l) => l.is_active && !l.is_deleted).map((l) => l.id));
+
+/** One project's crew for some days: painter → the days they're planned on that project. */
+export function projectCrew(rows: CrewRow[], siteId: string, dates: string[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (r.site_id !== siteId || !dates.includes(r.date)) continue;
+    out.set(r.labour_id, (out.get(r.labour_id) ?? new Set()).add(r.date));
+  }
+  return out;
+}
+
+/**
+ * Put a painter on (or take them off) one project for the given days.
+ * Putting them on replaces another project that day, same as the crew plan grid.
+ */
+export function projectDaysOps(
+  current: CrewRow[], labourId: string, siteId: string, dates: string[], on: boolean,
+  ctx: { orgId: string; ownerUserId: string; newId: () => string },
+): CrewOp[] {
+  return dates.flatMap((d) => {
+    const mine = current.filter((r) => r.labour_id === labourId && r.date === d);
+    const here = mine.find((r) => r.site_id === siteId);
+    if (on) return here && mine.length === 1 ? [] : setCellOps(current, labourId, d, { siteId, shift: here?.shift_count ?? 1 }, ctx);
+    return here ? [{ op: 'delete' as const, id: here.id, date: d }] : [];
+  });
+}

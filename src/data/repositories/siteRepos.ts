@@ -132,6 +132,27 @@ export function useCreateSite() {
   });
 }
 
+export type SiteEdit = {
+  site_name: string; client_name: string; address: string | null; site_type: 'Contract' | 'Labour-Based'; status: 'Ongoing' | 'On Hold' | 'Completed';
+  total_budget: number; client_rate_per_shift: number | null; start_date: string; end_date: string | null; notes: string | null;
+};
+
+/** Edit a project's details (contractor, online). Stages, money and photos are left as they are. */
+export function useUpdateSite() {
+  const ws = useWorkspace();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...fields }: SiteEdit & { id: string }) => {
+      const { error } = await supabase.from('sites').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.sites(ws.orgId) });
+      qc.invalidateQueries({ queryKey: ['siteLedger', ws.orgId] });
+    },
+  });
+}
+
 export function useAddMaterial() {
   const ws = useWorkspace();
   const sync = useSync();

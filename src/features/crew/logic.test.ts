@@ -1,4 +1,4 @@
-import { applyCrewOps, buildGrid, copyWeekOps, setCellOps, siteLetters, totalsBySite, weekDates } from './logic';
+import { applyCrewOps, buildGrid, copyWeekOps, projectCrew, projectDaysOps, setCellOps, siteLetters, totalsBySite, weekDates } from './logic';
 import type { CrewRow } from '@/features/attendance/register';
 
 const crew = (id: string, labour: string, date: string, site: string, shift = 1): CrewRow => ({
@@ -49,5 +49,30 @@ describe('copyWeekOps', () => {
     expect(ops[0]).toMatchObject({ op: 'upsert', row: { labour_id: 'b', date: '2026-12-01', site_id: 'velan', user_id: 'owner' } });
     const after = applyCrewOps(to, ops, 'now');
     expect(totalsBySite(after, thisWeek, new Set(['a', 'b']))).toEqual({ total: 2, by: new Map([['velan', 2]]) });
+  });
+});
+
+describe('project crew', () => {
+  const ctx = { orgId: 'org', ownerUserId: 'u', newId: (() => { let i = 0; return () => `n${++i}`; })() };
+  const r = (id: string, labour_id: string, site_id: string, date: string) =>
+    ({ id, labour_id, site_id, date, shift_count: 1, org_id: 'org', user_id: 'u', notes: null, created_at: '', updated_at: '' });
+  const rows = [r('a', 'p1', 'S1', '2026-12-14'), r('b', 'p1', 'S2', '2026-12-15'), r('c', 'p2', 'S1', '2026-12-15')];
+  const days = ['2026-12-14', '2026-12-15', '2026-12-16'];
+
+  it('lists who is on a project and which days', () => {
+    const crew = projectCrew(rows, 'S1', days);
+    expect([...crew.keys()].sort()).toEqual(['p1', 'p2']);
+    expect([...crew.get('p1')!]).toEqual(['2026-12-14']);
+  });
+
+  it('puts a painter on the project, moving them off another project that day', () => {
+    const after = applyCrewOps(rows, projectDaysOps(rows, 'p1', 'S1', days, true, ctx), 'now');
+    const p1 = after.filter((x) => x.labour_id === 'p1').map((x) => `${x.date}:${x.site_id}`).sort();
+    expect(p1).toEqual(['2026-12-14:S1', '2026-12-15:S1', '2026-12-16:S1']);
+  });
+
+  it('takes a painter off only this project', () => {
+    const ops = projectDaysOps(rows, 'p1', 'S2', days, false, ctx);
+    expect(ops).toEqual([{ op: 'delete', id: 'b', date: '2026-12-15' }]);
   });
 });
