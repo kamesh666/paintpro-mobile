@@ -1,4 +1,4 @@
-import { ROOMS, paintList, paintUniform, surfaceAt } from './logic';
+import { ROOMS, paintList, paintUniform, surfaceAt, usedColours } from './logic';
 
 describe('visualiser rooms', () => {
   it('ships the five sample rooms with tap grids and wall references', () => {
@@ -25,5 +25,16 @@ describe('visualiser rooms', () => {
     const lines = paintList(room, scheme.colours);
     expect(lines.length).toBe(Object.keys(scheme.colours).filter((k) => room.surfaces.some((s) => s.id === k)).length);
     expect(lines[0]).toContain(scheme.colours[room.surfaces[0].id].hex);
+  });
+
+  it('groups surfaces that share a paint on the share card', () => {
+    const room = ROOMS.find((r) => r.id === 'bedroom-sage')!;
+    const [a, b, c] = room.surfaces;
+    const daybreak = { hex: '#f0e6d2', name: 'Daybreak', brand: 'Asian Paints', code: '0942' };
+    const rows = usedColours(room, { [a.id]: daybreak, [b.id]: { hex: '#F28C28', name: 'Orange' }, [c.id]: daybreak });
+    expect(rows).toEqual([
+      { surfaces: [a.name, c.name], hex: '#F0E6D2', name: 'Daybreak', brand: 'Asian Paints', code: '0942' },
+      { surfaces: [b.name], hex: '#F28C28', name: 'Orange', brand: undefined, code: undefined },
+    ]);
   });
 });
