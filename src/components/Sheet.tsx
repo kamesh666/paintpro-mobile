@@ -5,7 +5,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 import { AppText } from './AppText';
 
-/** Bottom sheet (canvas `.sheet`): scrim, grab handle, 12 px top corners. Back button / scrim tap closes. */
+/** Bottom sheet (canvas `.sheet`): scrim, grab handle, 20 px top corners. Back button / scrim tap closes. */
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();

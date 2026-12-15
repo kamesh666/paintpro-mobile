@@ -15,13 +15,13 @@ const icons: Record<string, IconName> = {
   more: 'more',
 };
 
-/** Bottom tab bar from the canvas: pill behind the active icon, 11 px labels. */
+/** Bottom tab bar from the Mobile app artboards: translucent ground, hairline top, blue active tab, 11 px labels. */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
-    <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.line, paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.glass, borderTopColor: colors.line, paddingBottom: Math.max(insets.bottom, 8) }]}>
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         // expo-router turns href: null into `hidden: true`.
@@ -30,7 +30,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
         const focused = state.index === index;
         const name = route.name.split('/')[0];
         const label = typeof options.title === 'string' ? options.title : name;
-        const tint = focused ? colors.accInk : colors.ink3;
+        const tint = focused ? colors.acc : colors.ink3;
 
         return (
           <Pressable
@@ -44,11 +44,9 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             }}
             style={styles.item}
           >
-            <View style={[styles.pill, focused && { backgroundColor: colors.accWash }]}>
-              <Icon name={icons[name] ?? 'more'} color={tint} />
-            </View>
+            <Icon name={icons[name] ?? 'more'} size={24} color={tint} strokeWidth={focused ? 2.2 : 1.8} />
             <AppText variant="small" maxFontSizeMultiplier={1.2}
-              style={{ fontSize: 11, lineHeight: 14, color: tint, fontFamily: focused ? font.semibold : font.medium }}>
+              style={{ fontSize: 11, lineHeight: 14, color: tint, fontFamily: font.semibold }}>
               {label}
             </AppText>
           </Pressable>
@@ -59,7 +57,6 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', paddingTop: 6, paddingHorizontal: 4, borderTopWidth: 1 },
-  item: { flex: 1, alignItems: 'center', gap: 2, minHeight: 48 },
-  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  bar: { flexDirection: 'row', paddingTop: 8, paddingHorizontal: 6, borderTopWidth: StyleSheet.hairlineWidth },
+  item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48 },
 });

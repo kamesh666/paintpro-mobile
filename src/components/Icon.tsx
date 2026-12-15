@@ -1,16 +1,29 @@
 import Svg, { Path } from 'react-native-svg';
 
 /**
- * Stroke icons, path data copied from the PaintPro Mobile Screens canvas so the
- * app matches the designs exactly. 24×24 viewBox, currentColor stroke.
+ * Stroke icons, path data copied from the PaintPro design canvas (Mobile app
+ * page) so the app matches the designs exactly. 24×24 viewBox, currentColor stroke.
  */
 export const iconPaths = {
-  today: 'M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9',
-  attendance: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15.5l2 2 4-4',
-  sites: 'M3 21h18M5 21V5l8-2v18M13 9l6 2v10M8 8h2M8 12h2M8 16h2',
+  today: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+  attendance: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M9 15l2 2 4-4',
+  sites: 'M4 21V5l8-3 8 3v16M9 21v-4h6v4',
   crew: 'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
-  pay: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3zM3 7V6a2 2 0 0 1 2-2h11M16 13.5h2',
-  more: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  pay: 'M3 7h15a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H3zM3 7l12-4v4M16 14h2',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  workEntry: 'M4 6h16M4 12h10M4 18h7M18 15v6M15 18h6',
+  report: 'M6 2h9l5 5v15H6zM9 13h6M9 17h4',
+  estimate: 'M9 3h6v3H9zM6 5H5v16h14V5h-1M8 11h3M8 15h3M14 11h2M14 15h2M14 18h2',
+  quality: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4',
+  billing: 'M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6',
+  box: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8',
+  steel: 'M4 6h16M4 12h16M4 18h16M8 4v16M16 4v16',
+  tiles: 'M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z',
+  concrete: 'M4 4h16v16H4zM4 10h16M10 10v10',
+  sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2',
+  cloud: 'M18 10h-1.3A7 7 0 1 0 9 19h9a4.5 4.5 0 0 0 0-9z',
+  rain: 'M16 13v8M8 13v8M12 15v8M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3',
   painters: 'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   advances: 'M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6',
   crewPlan: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M10 14h4',

@@ -1,83 +1,97 @@
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { format, parseISO } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
 import { AppText } from '@/components/AppText';
-import { Bar } from '@/components/Bar';
-import { Fab, FilterChips } from '@/components/Controls';
-import { Screen, ScreenHeader, SyncBadge } from '@/components/Chrome';
+import { FilterChips, SearchField } from '@/components/Controls';
+import { Screen, ScreenHeader } from '@/components/Chrome';
+import { Icon } from '@/components/Icon';
+import { Ring } from '@/components/Ring';
 import { Card, Chip, EmptyState } from '@/components/Surfaces';
 import { barTone } from '@/features/sites/logic';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 
-type Filter = 'Ongoing' | 'On Hold' | 'Completed';
+type Filter = 'Ongoing' | 'On Hold' | 'Completed' | 'all';
 
-/** Sites — the "Sites" artboard: cards with budget used, today's crew and stage. */
-export default function SitesScreen() {
+/**
+ * Projects — the "Projects" artboard: search, status pills, and a card per site
+ * with a progress ring (stages done, or budget used when a site has no stages).
+ */
+export default function ProjectsScreen() {
   const { colors } = useTheme();
   const { can } = useRole();
   const data = useSitesWithMoney();
   const [filter, setFilter] = useState<Filter>('Ongoing');
-  const count = (f: Filter) => data.sites.filter((s) => s.status === f).length;
-  const rows = useMemo(() => data.sites.filter((s) => s.status === filter), [data.sites, filter]);
+  const [q, setQ] = useState('');
+  const count = (f: Filter) => data.sites.filter((s) => f === 'all' || s.status === f).length;
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return data.sites.filter((s) => (filter === 'all' || s.status === filter)
+      && (!needle || `${s.site_name} ${s.client_name} ${s.address ?? ''}`.toLowerCase().includes(needle)));
+  }, [data.sites, filter, q]);
 
   return (
-    <View style={{ flex: 1 }}>
-      <Screen refreshControl={<RefreshControl refreshing={data.isRefetching} onRefresh={data.refetch} />}>
-        <ScreenHeader title="Sites" right={<SyncBadge />} />
-        <FilterChips label="Site status" value={filter} onChange={setFilter} options={[
-          { value: 'Ongoing', label: `Ongoing ${count('Ongoing')}` },
-          { value: 'On Hold', label: `On hold ${count('On Hold')}` },
-          { value: 'Completed', label: `Completed ${count('Completed')}` },
-        ]} />
-        {data.isPending && data.sites.length === 0 ? <EmptyState title="Loading sites…" />
-          : data.isError ? <EmptyState title="Couldn't load sites" body="Connect once to load them; after that they open offline." />
-          : rows.length === 0 ? <EmptyState title={`No ${filter.toLowerCase()} sites`} body={filter === 'Ongoing' && can('sites.manage') ? 'Tap + to add a site.' : undefined} />
-          : rows.map((s) => {
-            const x = data.bySite.get(s.id);
-            const pct = x?.money.usedPct ?? 0;
-            const tone = barTone(pct);
-            return (
-              <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.site_name}, ${s.client_name}, ${pct}% of budget used`}
-                onPress={() => router.push({ pathname: '/sites/[id]', params: { id: s.id } })}>
-                {({ pressed }) => (
-                  <Card padded style={pressed ? { backgroundColor: colors.wash } : undefined}>
-                    <View style={{ gap: 10 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                        <View style={{ flex: 1 }}>
-                          <AppText variant="title3">{s.site_name}</AppText>
-                          <AppText variant="caption" numberOfLines={1}>{s.client_name}{s.address ? ` · ${s.address}` : ''}</AppText>
-                        </View>
-                        <Chip label={s.site_type} tone={s.site_type === 'Contract' ? 'acc' : 'mute'} />
-                      </View>
-                      {x && x.money.budget > 0 ? (
-                        <>
-                          <Bar segments={[{ pct, tone }]} />
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                            <AppText variant="caption" tone={tone === 'acc' ? 'ink2' : tone === 'warn' ? 'warn' : 'bad'}>
-                              {data.seesMoney ? `${formatINR(x.money.spent)} of ${formatINR(x.money.budget)} used` : 'Budget used'}
-                            </AppText>
-                            <AppText variant="caption" numeric tone={tone === 'acc' ? 'ink' : tone === 'warn' ? 'warn' : 'bad'} style={{ fontWeight: '600' }}>{pct}%</AppText>
-                          </View>
-                        </>
-                      ) : null}
-                      <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
-                        <AppText variant="caption">{x?.todayPainters ?? 0} today</AppText>
-                        {x?.stagesTotal ? <AppText variant="caption">{x.stage ?? 'All done'} · {x.stagesDone} of {x.stagesTotal}</AppText> : null}
-                        <AppText variant="caption">Since {format(parseISO(s.start_date), 'd MMM')}</AppText>
-                      </View>
-                    </View>
-                  </Card>
-                )}
-              </Pressable>
-            );
-          })}
-        <View style={{ height: 72 }} />
-      </Screen>
-      {can('sites.manage') ? <Fab label="New site" onPress={() => router.push('/sites/new')} /> : null}
-    </View>
+    <Screen contentGap={12} refreshControl={<RefreshControl refreshing={data.isRefetching} onRefresh={data.refetch} />}>
+      <ScreenHeader title="Projects" right={can('sites.manage') ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="New project" onPress={() => router.push('/sites/new')}
+          style={({ pressed }) => [styles.add, { backgroundColor: colors.acc, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+          <Icon name="plus" size={20} color={colors.onAcc} strokeWidth={2.4} />
+        </Pressable>
+      ) : null} />
+      <View style={{ paddingHorizontal: 16 }}>
+        <SearchField value={q} onChange={setQ} placeholder="Search" />
+      </View>
+      <FilterChips label="Project status" value={filter} onChange={setFilter} options={[
+        { value: 'Ongoing', label: `Ongoing ${count('Ongoing')}` },
+        { value: 'On Hold', label: `Paused ${count('On Hold')}` },
+        { value: 'Completed', label: `Completed ${count('Completed')}` },
+        { value: 'all', label: 'All' },
+      ]} />
+      {data.isPending && data.sites.length === 0 ? <EmptyState title="Loading projects…" />
+        : data.isError ? <EmptyState title="Couldn't load projects" body="Connect once to load them; after that they open offline." />
+        : rows.length === 0 ? <EmptyState title={q ? 'No projects match.' : filter === 'all' ? 'No projects yet' : `No ${filter === 'On Hold' ? 'paused' : filter.toLowerCase()} projects`}
+            body={!q && filter !== 'Completed' && can('sites.manage') ? 'Tap + to add a project.' : undefined} />
+        : rows.map((s) => {
+          const x = data.bySite.get(s.id);
+          const byStages = !!x && x.stagesTotal > 0;
+          const used = x?.money.usedPct ?? 0;
+          const pct = byStages ? Math.round((x.stagesDone / x.stagesTotal) * 100) : used;
+          const budgetTone = x && x.money.budget > 0 ? barTone(used) : 'acc';
+          const ring = s.status === 'Completed' ? colors.ok : budgetTone === 'bad' ? colors.bad : budgetTone === 'warn' ? colors.warn : colors.acc;
+          const status = s.status === 'Completed' ? { label: 'Completed', tone: 'ok' as const }
+            : s.status === 'On Hold' ? { label: 'Paused', tone: 'mute' as const }
+            : budgetTone === 'bad' ? { label: 'Over budget', tone: 'bad' as const }
+            : budgetTone === 'warn' ? { label: 'Budget low', tone: 'warn' as const }
+            : { label: 'On track', tone: 'ok' as const };
+          const stageLine = byStages ? `${x.stage ?? 'All stages done'} · ${x.stagesDone}/${x.stagesTotal} stages`
+            : x && x.money.budget > 0 && data.seesMoney ? `${formatINR(x.money.spent)} of ${formatINR(x.money.budget)} used`
+            : s.client_name;
+          return (
+            <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.site_name}, ${status.label}, ${pct}% ${byStages ? 'complete' : 'of budget used'}`}
+              onPress={() => router.push({ pathname: '/sites/[id]', params: { id: s.id } })}
+              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+              <Card padded style={styles.card}>
+                <Ring pct={pct} color={ring} />
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <AppText variant="title3" numberOfLines={1}>{s.site_name}</AppText>
+                  <AppText variant="caption" numberOfLines={1}>{stageLine}</AppText>
+                  <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingTop: 2 }}>
+                    <Chip label={status.label} tone={status.tone} />
+                    <AppText variant="caption" style={{ fontSize: 12 }}>{x?.todayPainters ?? 0} on site</AppText>
+                  </View>
+                </View>
+                <AppText variant="title3" numeric style={{ fontSize: 18 }}>{pct}%</AppText>
+              </Card>
+            </Pressable>
+          );
+        })}
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  add: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+});

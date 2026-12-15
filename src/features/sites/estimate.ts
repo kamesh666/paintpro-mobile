@@ -59,7 +59,10 @@ export function newCategory(name: string, id: string): MeasurementCategory {
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const n = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-export function quotationHtml(site: SiteRow, e: Estimate, biz: { name: string; gstin?: string | null; phone?: string | null; address?: string | null; tagline?: string | null }, quoteNo: string) {
+/** Who the quote is for: a site row, or a client typed into a standalone estimate. */
+export type QuoteFor = Pick<SiteRow, 'client_name' | 'site_name'> & { address?: string | null; phone?: string | null };
+
+export function quotationHtml(site: QuoteFor, e: Estimate, biz: { name: string; gstin?: string | null; phone?: string | null; address?: string | null; tagline?: string | null }, quoteNo: string) {
   const rows = e.categories.filter((c) => c.total_sqft > 0 || c.subtotal_amount > 0).map((c) => `
     <tr><td><b>${esc(c.name)}</b>${c.specification ? `<div class="sub">${esc(c.specification)}</div>` : ''}</td>
     <td class="r">${esc(n(c.total_sqft))} ${esc(unitLabel(c))}</td><td class="r">${esc(formatINR(c.rate_per_sqft))}</td><td class="r">${esc(formatINR(c.subtotal_amount))}</td></tr>`).join('');
@@ -73,7 +76,7 @@ export function quotationHtml(site: SiteRow, e: Estimate, biz: { name: string; g
   </style></head><body>
   <div class="hd"><div><h1>${esc(biz.name)}</h1><div class="sub">${biz.tagline ? `${esc(biz.tagline)}<br>` : ''}${biz.gstin ? `GSTIN ${esc(biz.gstin)} · ` : ''}${esc(biz.phone ?? '')}<br>${esc(biz.address ?? '')}</div></div>
   <div style="text-align:right"><div style="font-weight:700;font-size:14pt">Quotation</div><div class="sub">${esc(quoteNo)}<br>${esc(new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}</div></div></div>
-  <h2>For</h2><div style="font-weight:700">${esc(site.client_name)}</div><div class="sub">${esc(site.site_name)}${site.address ? ` · ${esc(site.address)}` : ''}</div>
+  <h2>For</h2><div style="font-weight:700">${esc(site.client_name)}</div><div class="sub">${[site.site_name, site.address, site.phone].filter(Boolean).map(esc).join(' · ')}</div>
   <h2>Work and rates</h2>
   <table><tr><th>Work</th><th class="r">Area</th><th class="r">Rate</th><th class="r">Amount</th></tr>${rows}</table>
   <table style="margin-top:10px">

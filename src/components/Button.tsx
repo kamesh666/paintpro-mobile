@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
-import { font, radius, touch } from '@/theme/tokens';
+import { font, radius } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 
@@ -21,8 +21,9 @@ type Props = {
 export function Button({ title, onPress, variant = 'primary', icon, disabled, loading, full, compact, accessibilityHint, style }: Props) {
   const { colors } = useTheme();
   const inactive = disabled || loading;
-  const fg = variant === 'primary' || variant === 'destructive' ? colors.onAcc : variant === 'ghost' ? colors.accInk : colors.ink;
-  const bg = variant === 'primary' ? colors.acc : variant === 'destructive' ? colors.bad : variant === 'ghost' ? 'transparent' : colors.surface;
+  // Secondary sits on a grey fill and destructive on a red tint, as on the Quality artboard's "Send back".
+  const fg = variant === 'primary' ? colors.onAcc : variant === 'destructive' ? colors.chipBadFg : variant === 'ghost' ? colors.accInk : colors.ink;
+  const bg = variant === 'primary' ? colors.acc : variant === 'destructive' ? colors.chipBadBg : variant === 'ghost' ? 'transparent' : colors.wash2;
 
   return (
     <Pressable
@@ -34,8 +35,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, lo
         styles.base,
         compact && styles.compact,
         full && styles.full,
-        { backgroundColor: bg, opacity: inactive ? 0.5 : pressed ? 0.7 : 1 },
-        variant === 'secondary' && { borderWidth: 1, borderColor: colors.line2 },
+        { backgroundColor: bg, opacity: inactive ? 0.5 : 1, transform: [{ scale: pressed && !inactive ? 0.97 : 1 }] },
         style,
       ]}
     >
@@ -44,7 +44,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, lo
       ) : (
         <View style={styles.row}>
           {icon ? <Icon name={icon} size={20} color={fg} /> : null}
-          <AppText variant="bodyMedium" style={{ color: fg, fontFamily: variant === 'secondary' ? font.medium : font.semibold, fontSize: compact ? 13 : 15 }}>
+          <AppText variant="bodyMedium" style={{ color: fg, fontFamily: font.semibold, fontSize: compact ? 14 : 17, lineHeight: compact ? 18 : 22 }}>
             {title}
           </AppText>
         </View>
@@ -54,8 +54,8 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, lo
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: touch, borderRadius: radius.control, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  compact: { minHeight: 36, paddingHorizontal: 12 },
+  base: { minHeight: 50, borderRadius: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  compact: { minHeight: 36, borderRadius: radius.chip, paddingHorizontal: 14 },
   full: { alignSelf: 'stretch' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });
