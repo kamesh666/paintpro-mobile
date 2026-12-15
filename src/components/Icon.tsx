@@ -14,6 +14,7 @@ export const iconPaths = {
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   workEntry: 'M4 6h16M4 12h10M4 18h7M18 15v6M15 18h6',
   report: 'M6 2h9l5 5v15H6zM9 13h6M9 17h4',
+  bell: 'M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0',
   estimate: 'M9 3h6v3H9zM6 5H5v16h14V5h-1M8 11h3M8 15h3M14 11h2M14 15h2M14 18h2',
   quality: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4',
   billing: 'M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6',

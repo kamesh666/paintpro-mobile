@@ -17,7 +17,8 @@ import { Bar } from '@/components/Bar';
 import { barTone } from '@/features/sites/logic';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { useTheme } from '@/theme/ThemeProvider';
-import { gradient } from '@/theme/tokens';
+import { useAlerts } from '@/features/notifications/useAlerts';
+import { font, gradient } from '@/theme/tokens';
 
 type Alert = { key: string; title: string; sub: string; tone: 'bad' | 'warn' | 'acc'; href: Href };
 
@@ -35,6 +36,7 @@ export default function TodayScreen() {
   const data = useTodayData();
   const money = useSitesWithMoney();
   const sync = useSync();
+  const notes = useAlerts();
   const { colors } = useTheme();
   const today = format(new Date(), 'yyyy-MM-dd');
 
@@ -88,9 +90,21 @@ export default function TodayScreen() {
         subtitle={format(new Date(), 'EEEE, d MMMM')}
         title="Today"
         right={
-          <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/more/settings')} hitSlop={6}>
-            <Avatar label={initials(ws.org?.name ?? ws.displayName)} accent />
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/notifications')} hitSlop={6}
+              accessibilityLabel={notes.unread.length ? `Notifications, ${notes.unread.length} new` : 'Notifications'}
+              style={[styles.bell, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
+              <Icon name="bell" size={20} color={colors.ink} strokeWidth={2} />
+              {notes.unread.length ? (
+                <View style={[styles.badge, { backgroundColor: colors.bad, borderColor: colors.canvas }]}>
+                  <AppText style={styles.badgeTxt}>{notes.unread.length > 9 ? '9+' : notes.unread.length}</AppText>
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/more/settings')} hitSlop={6}>
+              <Avatar label={initials(ws.org?.name ?? ws.displayName)} accent />
+            </Pressable>
+          </View>
         }
       />
 
@@ -169,6 +183,9 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
+  bell: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  badgeTxt: { color: '#fff', fontSize: 10, lineHeight: 12, fontFamily: font.bold },
   sync: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, minHeight: 44 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
