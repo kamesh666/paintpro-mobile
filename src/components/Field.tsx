@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
-import { font, radius, touch } from '@/theme/tokens';
+import { font } from '@/theme/tokens';
 import { AppText } from './AppText';
 
 type Props = TextInputProps & { label: string; error?: string | null; hint?: string };
@@ -20,7 +20,7 @@ export function Field({ label, error, hint, style, ...rest }: Props) {
         {...rest}
         style={[
           styles.input,
-          { borderColor: error ? colors.bad : colors.line2, backgroundColor: colors.surface, color: colors.ink },
+          { borderColor: error ? colors.bad : colors.line, backgroundColor: colors.surface, color: colors.ink },
           style,
         ]}
       />
@@ -31,5 +31,5 @@ export function Field({ label, error, hint, style, ...rest }: Props) {
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
-  input: { minHeight: touch, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontFamily: font.regular, fontSize: 15 },
+  input: { minHeight: 46, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontFamily: font.regular, fontSize: 16 },
 });

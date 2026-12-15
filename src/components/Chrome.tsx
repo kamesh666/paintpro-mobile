@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, touch } from '@/theme/tokens';
+import { font, radius, touch } from '@/theme/tokens';
 import { useSync } from '@/data/SyncProvider';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
 import { AppText } from './AppText';
@@ -21,29 +21,66 @@ export function Screen({ children, scroll = true, contentGap = 16, ...rest }: { 
   );
 }
 
-/** Large-title header (canvas `.hd`): subtitle above, title, optional right side. */
-export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+/**
+ * Large-title header from the Mobile app artboards: optional back link or
+ * uppercase date line above a 34 px bold title, right-side actions.
+ */
+export function ScreenHeader({ title, subtitle, right, back, onBack }: {
+  title: string; subtitle?: string; right?: ReactNode; back?: string; onBack?: () => void;
+}) {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.hd, { paddingTop: insets.top + 8 }]}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        {subtitle ? <AppText variant="caption">{subtitle}</AppText> : null}
-        <AppText variant="largeTitle" accessibilityRole="header" numberOfLines={2}>{title}</AppText>
+    <View style={[styles.hd, { paddingTop: insets.top + 12 }]}>
+      {back ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${back}`} onPress={onBack ?? (() => router.back())}
+          hitSlop={8} style={styles.backLink}>
+          <Icon name="back" size={22} color={colors.accInk} strokeWidth={2.4} />
+          <AppText style={{ fontSize: 17, lineHeight: 22, color: colors.accInk }}>{back}</AppText>
+        </Pressable>
+      ) : null}
+      <View style={styles.hdRow}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {subtitle ? <AppText variant="section" tone="ink3" numberOfLines={1}>{subtitle}</AppText> : null}
+          <AppText variant="largeTitle" accessibilityRole="header" numberOfLines={2}>{title}</AppText>
+        </View>
+        {right ? <View style={styles.hdRight}>{right}</View> : null}
       </View>
-      {right ? <View style={styles.hdRight}>{right}</View> : null}
     </View>
   );
 }
 
-/** Back bar for stack screens (canvas `.nav`). */
+/** Modal-style bar: Cancel on the left, centred title, optional action on the right (Work entry, Daily report). */
+export function ModalBar({ title, cancel = 'Cancel', onCancel, action, onAction, actionDisabled }: {
+  title: string; cancel?: string; onCancel?: () => void; action?: string; onAction?: () => void; actionDisabled?: boolean;
+}) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.modal, { paddingTop: insets.top }]}>
+      <Pressable accessibilityRole="button" onPress={onCancel ?? (() => router.back())} hitSlop={8} style={styles.modalSide}>
+        <AppText style={{ fontSize: 17, lineHeight: 22, color: colors.accInk }}>{cancel}</AppText>
+      </Pressable>
+      <AppText variant="title3" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{title}</AppText>
+      <View style={[styles.modalSide, { alignItems: 'flex-end' }]}>
+        {action ? (
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: actionDisabled }} disabled={actionDisabled} onPress={onAction} hitSlop={8}>
+            <AppText style={{ fontSize: 17, lineHeight: 22, fontFamily: font.bold, color: actionDisabled ? colors.ink3 : colors.accInk }}>{action}</AppText>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Back bar for stack screens: blue chevron, title, no fill (blends into the grey ground). */
 export function NavBar({ title, onBack, transparent, right }: { title?: string; onBack?: () => void; transparent?: boolean; right?: ReactNode }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.nav, { paddingTop: insets.top + 4, backgroundColor: transparent ? 'transparent' : colors.surface,
-      borderBottomColor: transparent ? 'transparent' : colors.line }]}>
+    <View style={[styles.nav, { paddingTop: insets.top + 4, backgroundColor: transparent ? 'transparent' : colors.canvas }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack ?? (() => router.back())} style={styles.ib}>
-        <Icon name="back" color={colors.ink} strokeWidth={2} />
+        <Icon name="back" size={24} color={colors.accInk} strokeWidth={2.4} />
       </Pressable>
       <View style={{ flex: 1 }}>{title ? <AppText variant="title2" numberOfLines={1}>{title}</AppText> : null}</View>
       {right}
@@ -66,9 +103,9 @@ export function SyncBadge() {
   const dot = state === 'synced' ? colors.ok : state === 'failed' ? colors.bad : colors.warn;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Sync status: ${label}`} onPress={() => router.push('/more/settings')}
-      hitSlop={8} style={[styles.sync, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+      hitSlop={8} style={[styles.sync, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
       <View style={[styles.dot, { backgroundColor: dot }]} />
-      <AppText variant="small" style={{ color: fg }}>{label}</AppText>
+      <AppText variant="small" style={{ color: fg, fontSize: 12 }}>{label}</AppText>
     </Pressable>
   );
 }
@@ -78,13 +115,13 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
 }) {
   const { colors } = useTheme();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.seg, { borderColor: colors.line2 }]}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.seg, { backgroundColor: colors.wash2 }]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)}
-            style={[styles.segItem, on && { backgroundColor: colors.acc }]}>
-            <AppText variant="label" style={{ color: on ? colors.onAcc : colors.ink, fontSize: 13 }}>{o.label}</AppText>
+            style={[styles.segItem, on && { backgroundColor: colors.surface, boxShadow: '0px 1px 3px rgba(0,0,0,0.15)' }]}>
+            <AppText variant="label" numberOfLines={1} style={{ color: colors.ink, fontSize: 13 }}>{o.label}</AppText>
           </Pressable>
         );
       })}
@@ -102,19 +139,23 @@ export function Banner({ children }: { children: ReactNode }) {
   return (
     <View style={[styles.banner, { backgroundColor: colors.bannerBg }]} accessibilityRole="alert">
       <Icon name="alert" size={18} color={colors.bannerFg} />
-      <AppText variant="caption" style={{ color: colors.bannerFg, flex: 1 }}>{children}</AppText>
+      <AppText variant="label" style={{ color: colors.bannerFg, flex: 1 }}>{children}</AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hd: { paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  hdRight: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 4 },
-  nav: { paddingHorizontal: 4, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 2, borderBottomWidth: 1 },
+  hd: { paddingHorizontal: 20, paddingBottom: 6, gap: 6 },
+  hdRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
+  hdRight: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 6 },
+  backLink: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -8, alignSelf: 'flex-start', minHeight: 32 },
+  modal: { paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', minHeight: 52 },
+  modalSide: { width: 80, paddingHorizontal: 8, minHeight: touch, justifyContent: 'center' },
+  nav: { paddingHorizontal: 4, paddingBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 2 },
   ib: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },
-  sync: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1 },
+  sync: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10, borderRadius: 14 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  seg: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.control, overflow: 'hidden' },
-  segItem: { paddingHorizontal: 10, minHeight: 32, justifyContent: 'center' },
-  banner: { marginHorizontal: 16, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  seg: { flexDirection: 'row', borderRadius: 10, padding: 3, gap: 2 },
+  segItem: { flexGrow: 1, paddingHorizontal: 10, minHeight: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  banner: { marginHorizontal: 16, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, flexDirection: 'row', gap: 10, alignItems: 'center' },
 });

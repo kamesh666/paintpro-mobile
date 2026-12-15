@@ -10,7 +10,7 @@ export function Bar({ segments, height = 6, label }: { segments: { pct: number; 
   let left = 100;
   return (
     <View accessible={!!label} accessibilityLabel={label} accessibilityRole={label ? 'progressbar' : undefined}
-      style={{ height, borderRadius: height / 2, backgroundColor: colors.wash3, overflow: 'hidden', flexDirection: 'row' }}>
+      style={{ height, borderRadius: height / 2, backgroundColor: colors.wash2, overflow: 'hidden', flexDirection: 'row' }}>
       {segments.map((s, i) => {
         const w = Math.max(0, Math.min(left, s.pct));
         left -= w;

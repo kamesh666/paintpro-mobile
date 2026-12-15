@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '@/theme/ThemeProvider';
-import { font } from '@/theme/tokens';
 import { AppText } from '@/components/AppText';
-import { NavBar, Screen } from '@/components/Chrome';
+import { NavBar, Screen, ScreenHeader } from '@/components/Chrome';
+import { FilterChips } from '@/components/Controls';
 import { EmptyState } from '@/components/Surfaces';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { OverviewTab } from '@/features/sites/tabs/OverviewTab';
@@ -20,7 +20,7 @@ import { useRole } from '@/auth/AuthProvider';
 const TABS = ['Overview', 'Materials', 'Expenses', 'Photos', 'Stages', 'Planner', 'Estimate', 'Billing'] as const;
 type Tab = (typeof TABS)[number];
 
-/** Site detail: header + scrollable top tabs (canvas `.tt`). Billing is contractor-only. */
+/** Project detail: back link, large title, pill section tabs (Mobile app artboards). Billing is contractor-only. */
 export default function SiteDetailScreen() {
   const { id, tab } = useLocalSearchParams<{ id: string; tab?: Tab }>();
   const { colors } = useTheme();
@@ -41,23 +41,12 @@ export default function SiteDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <View style={{ backgroundColor: colors.surface }}>
-        <NavBar transparent title={site.site_name} />
-        <AppText variant="caption" style={{ paddingHorizontal: 16, marginTop: -8, paddingBottom: 4 }} numberOfLines={1}>
-          {site.site_type}{site.address ? ` · ${site.address}` : ''} · {site.client_name}
-        </AppText>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist"
-          contentContainerStyle={[styles.tt, { borderBottomColor: colors.line }]}>
-          {tabs.map((t) => {
-            const on = t === active;
-            return (
-              <Pressable key={t} onPress={() => setActive(t)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-                style={[styles.tab, { borderBottomColor: on ? colors.accInk : 'transparent' }]}>
-                <AppText style={{ fontSize: 14, fontFamily: on ? font.semibold : font.regular, color: on ? colors.accInk : colors.ink2 }}>{t}</AppText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+      <ScreenHeader back="Projects" title={site.site_name} />
+      <AppText variant="caption" style={{ paddingHorizontal: 20, marginTop: -4, paddingBottom: 10 }} numberOfLines={1}>
+        {site.site_type}{site.address ? ` · ${site.address}` : ''} · {site.client_name}
+      </AppText>
+      <View style={{ paddingBottom: 10 }}>
+        <FilterChips label="Project sections" value={active} onChange={setActive} options={tabs.map((t) => ({ value: t, label: t }))} />
       </View>
       {active === 'Overview' ? <OverviewTab site={site} />
         : active === 'Materials' ? <MaterialsTab site={site} />
@@ -70,8 +59,3 @@ export default function SiteDetailScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  tt: { gap: 20, paddingHorizontal: 16, borderBottomWidth: 1 },
-  tab: { paddingTop: 11, paddingBottom: 10, borderBottomWidth: 2, minHeight: 44, justifyContent: 'center' },
-});

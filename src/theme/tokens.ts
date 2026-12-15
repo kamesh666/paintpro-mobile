@@ -1,108 +1,130 @@
 /**
- * Monsoon Blue tokens, matched to the "PaintPro Mobile Screens" design canvas
- * (shared stylesheet) and the web app's src/index.css.
+ * Tokens matched to the "Mobile app" page of the PaintPro design canvas:
+ * light grey ground, white rounded cards with a soft shadow, system blue accent,
+ * Inter type (the canvas's fallback for SF Pro), pill chips and gradient tiles.
  * Tints are precomputed: React Native has no color-mix().
  */
 export const light = {
-  canvas: '#E9EEF4',
+  canvas: '#F5F5F7',
   surface: '#FFFFFF',
-  wash: '#F4F7FA',
-  wash2: '#EBF0F6',
-  wash3: '#DFE6EF',
-  line: '#D5DEE8',
-  line2: '#B9C6D6',
-  rowLine: '#EBF0F6',
-  ink: '#142033',
-  ink2: '#45536A',
-  ink3: '#5F6C84',
-  inverse: '#142033',
-  acc: '#2F5F98',
-  accInk: '#2F5F98',
+  /** Pressed rows, input fills (canvas --fill). */
+  wash: '#F0F0F2',
+  /** Segmented track, stepper buttons (canvas --fill-2). */
+  wash2: '#E8E8ED',
+  wash3: '#E3E3E8',
+  line: '#E5E5EA',
+  line2: '#D1D1D6',
+  rowLine: '#EBEBEF',
+  ink: '#1D1D1F',
+  ink2: '#515154',
+  ink3: '#6E6E73',
+  inverse: '#1D1D1F',
+  acc: '#0071E3',
+  accInk: '#0058B0',
   onAcc: '#FFFFFF',
-  accWash: '#D8E4F1',
-  accWashInk: '#28527F',
-  ok: '#2D7340',
-  warn: '#A0600C',
-  warnText: '#8F560B',
-  bad: '#B3362B',
-  chipOkBg: '#E1EFE4', chipOkFg: '#245E34',
-  chipWarnBg: '#F7EBD9', chipWarnFg: '#7F4C08',
-  chipBadBg: '#F8E2E0', chipBadFg: '#9A2D24',
-  chipAccBg: '#E0E9F4', chipAccFg: '#28527F',
-  chipMuteBg: '#EBF0F6', chipMuteFg: '#45536A',
-  shiftOffBg: '#F8E2E0', shiftOffLine: '#EBC3BF', shiftOffFg: '#9A2D24',
-  bannerBg: '#F7EBD9', bannerFg: '#6E4207',
-  scrim: 'rgba(20,32,51,0.5)',
+  accWash: '#E6F1FC',
+  accWashInk: '#0058B0',
+  ok: '#248A3D',
+  warn: '#F08A00',
+  warnText: '#9A4600',
+  bad: '#D70015',
+  purple: '#8E44D6',
+  chipOkBg: '#E3F4E7', chipOkFg: '#1A7334',
+  chipWarnBg: '#FDEFD9', chipWarnFg: '#9A4600',
+  chipBadBg: '#FCE5E7', chipBadFg: '#C1000F',
+  chipAccBg: '#E6F1FC', chipAccFg: '#0058B0',
+  chipMuteBg: '#EBEBEF', chipMuteFg: '#48484A',
+  shiftOffBg: '#FCE5E7', shiftOffLine: '#F5C2C7', shiftOffFg: '#C1000F',
+  bannerBg: '#FDEFD9', bannerFg: '#9A4600',
+  /** Tab bar ground (canvas --glass). */
+  glass: 'rgba(255,255,255,0.92)',
+  scrim: 'rgba(0,0,0,0.4)',
+  shadow: '0px 1px 2px rgba(0,0,0,0.04), 0px 6px 20px rgba(0,0,0,0.05)',
+  shadowLift: '0px 8px 18px rgba(0,0,0,0.12)',
 };
 
 export type Palette = typeof light;
 
 export const dark: Palette = {
-  canvas: '#0F1520',
-  surface: '#161E2B',
-  wash: '#1A2331',
-  wash2: '#1F2938',
-  wash3: '#263244',
-  line: '#253042',
-  line2: '#344157',
-  rowLine: '#1F2938',
-  ink: '#E4EAF2',
-  ink2: '#B4C0D0',
-  ink3: '#8E9BB0',
-  inverse: '#22304A',
-  acc: '#3A6FAD',
-  accInk: '#8DB4E6',
+  canvas: '#000000',
+  surface: '#1C1C1E',
+  wash: '#232325',
+  wash2: '#2C2C2E',
+  wash3: '#3A3A3C',
+  line: '#2C2C2E',
+  line2: '#3A3A3C',
+  rowLine: '#2C2C2E',
+  ink: '#F5F5F7',
+  ink2: '#C7C7CC',
+  ink3: '#A1A1A6',
+  inverse: '#2C2C2E',
+  acc: '#0A84FF',
+  accInk: '#64B5FF',
   onAcc: '#FFFFFF',
-  accWash: '#1C2E47',
-  accWashInk: '#A9C7EE',
-  ok: '#7CC48F',
-  warn: '#E2A94F',
-  warnText: '#E2A94F',
-  bad: '#EE8A80',
-  chipOkBg: '#183424', chipOkFg: '#8FD3A2',
-  chipWarnBg: '#3A2A12', chipWarnFg: '#EDB766',
-  chipBadBg: '#3D1C1A', chipBadFg: '#F29A90',
-  chipAccBg: '#1C2E47', chipAccFg: '#A9C7EE',
-  chipMuteBg: '#1F2938', chipMuteFg: '#B4C0D0',
-  shiftOffBg: '#3D1C1A', shiftOffLine: '#5A2A27', shiftOffFg: '#F29A90',
-  bannerBg: '#3A2A12', bannerFg: '#EDB766',
+  accWash: '#0F2A47',
+  accWashInk: '#8EC8FF',
+  ok: '#30D158',
+  warn: '#FF9F0A',
+  warnText: '#FF9F0A',
+  bad: '#FF6961',
+  purple: '#BF5AF2',
+  chipOkBg: '#0F3319', chipOkFg: '#30D158',
+  chipWarnBg: '#3A2700', chipWarnFg: '#FF9F0A',
+  chipBadBg: '#3F1210', chipBadFg: '#FF6961',
+  chipAccBg: '#0F2A47', chipAccFg: '#8EC8FF',
+  chipMuteBg: '#2C2C2E', chipMuteFg: '#C7C7CC',
+  shiftOffBg: '#3F1210', shiftOffLine: '#5C1F1B', shiftOffFg: '#FF6961',
+  bannerBg: '#3A2700', bannerFg: '#FF9F0A',
+  glass: 'rgba(28,28,30,0.94)',
   scrim: 'rgba(0,0,0,0.6)',
+  shadow: '0px 0px 0px 1px rgba(255,255,255,0.06)',
+  shadowLift: '0px 0px 0px 1px rgba(255,255,255,0.12)',
 };
 
-/** Decorative only: tab icons, section markers, charts. */
+/** Decorative only: tile icons, section markers, charts. White icons sit on these. */
 export const moduleChip = {
-  overview: '#56627D',
-  people: '#B7832A',
-  sites: '#4F84B8',
-  money: '#6A6FC4',
-  stock: '#3F8380',
-  colour: '#9C5A96',
+  overview: '#8E8E93',
+  people: '#34C759',
+  sites: '#0A84FF',
+  money: '#0A7C5A',
+  stock: '#5E5CE6',
+  colour: '#FF375F',
 } as const;
 
-export const radius = { control: 6, card: 10, sheet: 12, chip: 3 } as const;
+/** Gradient grounds for quick actions, avatars and calculator heroes (white text on top). */
+export const gradient = {
+  green: 'linear-gradient(135deg, #34C759, #0A7C5A)',
+  purple: 'linear-gradient(135deg, #AF52DE, #5E5CE6)',
+  blue: 'linear-gradient(135deg, #0A84FF, #30B0C7)',
+  sunset: 'linear-gradient(135deg, #FF9F0A, #FF375F)',
+  amber: 'linear-gradient(135deg, #FF9F0A, #C25E00)',
+  slate: 'linear-gradient(135deg, #6F767B, #3A3A3C)',
+} as const;
+
+export const radius = { control: 12, card: 20, sheet: 20, chip: 999, tile: 18 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
 export const touch = 44;
 
 export const font = {
-  regular: 'Archivo_400Regular',
-  medium: 'Archivo_500Medium',
-  semibold: 'Archivo_600SemiBold',
-  bold: 'Archivo_700Bold',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
 } as const;
 
-/** Type scale from guide §12 and the canvas stylesheet. */
+/** Type scale from the Mobile app artboards. */
 export const type = {
-  largeTitle: { fontSize: 28, lineHeight: 34, fontFamily: font.semibold, letterSpacing: -0.28 },
-  title: { fontSize: 20, lineHeight: 26, fontFamily: font.semibold },
-  title2: { fontSize: 17, lineHeight: 24, fontFamily: font.semibold },
-  title3: { fontSize: 15, lineHeight: 22, fontFamily: font.semibold },
-  body: { fontSize: 15, lineHeight: 22, fontFamily: font.regular },
-  bodyMedium: { fontSize: 15, lineHeight: 22, fontFamily: font.medium },
-  label: { fontSize: 13, lineHeight: 18, fontFamily: font.medium },
-  section: { fontSize: 13, lineHeight: 18, fontFamily: font.semibold },
-  figure: { fontSize: 22, lineHeight: 28, fontFamily: font.semibold, fontVariant: ['tabular-nums'] as const },
+  largeTitle: { fontSize: 34, lineHeight: 41, fontFamily: font.bold, letterSpacing: -1 },
+  title: { fontSize: 22, lineHeight: 28, fontFamily: font.bold, letterSpacing: -0.4 },
+  title2: { fontSize: 19, lineHeight: 24, fontFamily: font.bold, letterSpacing: -0.2 },
+  title3: { fontSize: 17, lineHeight: 22, fontFamily: font.semibold },
+  body: { fontSize: 15, lineHeight: 21, fontFamily: font.regular },
+  bodyMedium: { fontSize: 15, lineHeight: 21, fontFamily: font.semibold },
+  label: { fontSize: 13, lineHeight: 18, fontFamily: font.semibold },
+  section: { fontSize: 13, lineHeight: 18, fontFamily: font.semibold, textTransform: 'uppercase' as const, letterSpacing: 0.5 },
+  figure: { fontSize: 26, lineHeight: 32, fontFamily: font.bold, letterSpacing: -0.8, fontVariant: ['tabular-nums'] as const },
   caption: { fontSize: 13, lineHeight: 18, fontFamily: font.regular },
-  small: { fontSize: 12, lineHeight: 16, fontFamily: font.semibold },
+  small: { fontSize: 11, lineHeight: 14, fontFamily: font.bold },
 } as const;
 
 export type TypeVariant = keyof typeof type;

@@ -1,26 +1,26 @@
 import { Children, isValidElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, touch } from '@/theme/tokens';
+import { gradient, radius, touch } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 
-/** White card with a hairline, radius 10, no shadow (canvas `.card`). */
+/** White card, radius 20, soft shadow (canvas `.card`). */
 export function Card({ children, style, padded }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }, padded && styles.pad, style]}>
+    <View style={[styles.card, { backgroundColor: colors.surface, boxShadow: colors.shadow }, padded && styles.pad, style]}>
       {children}
     </View>
   );
 }
 
-/** Full-width list with top and bottom hairlines (canvas `.list`). */
+/** Rows grouped in one rounded card with hairlines between them. */
 export function ListGroup({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   const items = Children.toArray(children).filter(isValidElement);
   return (
-    <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+    <View style={[styles.list, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
       {items.map((child, i) => (
         <View key={child.key ?? i} style={i < items.length - 1 ? { borderBottomWidth: StyleSheet.hairlineWidth * 2, borderBottomColor: colors.rowLine } : null}>
           {child}
@@ -51,7 +51,7 @@ export function ListRow({ title, subtitle, left, right, onPress, chevron, titleT
         {subtitle ? <AppText variant="caption" numberOfLines={2}>{subtitle}</AppText> : null}
       </View>
       {right}
-      {chevron ? <Icon name="chevronRight" size={18} color={colors.ink3} strokeWidth={2} /> : null}
+      {chevron ? <Icon name="chevronRight" size={16} color={colors.ink3} strokeWidth={2.2} /> : null}
     </>
   );
   if (!onPress) return <View style={styles.row}>{content}</View>;
@@ -69,7 +69,7 @@ export function SectionTitle({ title, action, onAction }: { title: string; actio
       <AppText variant="section" accessibilityRole="header">{title}</AppText>
       {action ? (
         <Pressable accessibilityRole="link" onPress={onAction} hitSlop={12}>
-          <AppText variant="section" tone="acc">{action}</AppText>
+          <AppText variant="body" tone="acc">{action}</AppText>
         </Pressable>
       ) : null}
     </View>
@@ -92,34 +92,35 @@ export function Chip({ label, tone = 'mute' }: { label: string; tone?: ChipTone 
   );
 }
 
+/** Round initials. `accent` = the business avatar on the warm gradient from the designs. */
 export function Avatar({ label, size = 36, accent }: { label: string; size?: number; accent?: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
-      backgroundColor: accent ? colors.acc : colors.wash3 }} accessibilityElementsHidden>
-      <AppText variant="small" style={{ fontSize: 13, color: accent ? colors.onAcc : colors.ink2 }}>{label}</AppText>
+      backgroundColor: accent ? '#FF6A2C' : colors.wash2, backgroundImage: accent ? gradient.sunset : undefined }} accessibilityElementsHidden>
+      <AppText variant="small" style={{ fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.44), color: accent ? '#FFFFFF' : colors.ink2 }}>{label}</AppText>
     </View>
   );
 }
 
-/** 2-column figure grid separated by hairlines (canvas `.figs`). */
+/** 2-column grid of KPI cards (Today artboard). */
 export function FigureGrid({ figures }: { figures: { label: string; value: string; unit?: string; tone?: 'ink' | 'warn' | 'bad' | 'ok' }[] }) {
   const { colors } = useTheme();
   return (
-    <Card>
+    <View>
       <View style={styles.figs}>
         {figures.map((f, i) => (
           <View key={f.label} accessible accessibilityLabel={`${f.label}: ${f.value}${f.unit ? ' ' + f.unit : ''}`}
-            style={[styles.fig, { borderColor: colors.rowLine }, i % 2 === 1 && { borderLeftWidth: 1 }, i >= 2 && { borderTopWidth: 1 }]}>
-            <AppText variant="caption">{f.label}</AppText>
-            <AppText variant="figure" tone={f.tone ?? 'ink'} numeric style={{ marginTop: 2 }}>
+            style={[styles.fig, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
+            <AppText variant="label" tone="ink3">{f.label}</AppText>
+            <AppText variant="figure" tone={f.tone ?? 'ink'} numeric>
               {f.value}
               {f.unit ? <AppText variant="caption" style={{ fontSize: 13 }}> {f.unit}</AppText> : null}
             </AppText>
           </View>
         ))}
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -134,14 +135,14 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.card, marginHorizontal: 16, overflow: 'hidden' },
-  pad: { paddingHorizontal: 16, paddingVertical: 14 },
-  list: { borderTopWidth: 1, borderBottomWidth: 1 },
+  card: { borderRadius: radius.card, marginHorizontal: 16 },
+  pad: { padding: 16 },
+  list: { borderRadius: radius.card, marginHorizontal: 16, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 56 },
   grow: { flex: 1, minWidth: 0 },
-  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, minHeight: 24 },
-  chip: { height: 22, paddingHorizontal: 7, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
-  figs: { flexDirection: 'row', flexWrap: 'wrap' },
-  fig: { width: '50%', paddingHorizontal: 16, paddingVertical: 12 },
+  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, minHeight: 24 },
+  chip: { height: 22, paddingHorizontal: 9, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
+  figs: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 16 },
+  fig: { flexBasis: '46%', flexGrow: 1, padding: 16, gap: 6, borderRadius: radius.card },
   empty: { alignItems: 'center', gap: 8, paddingHorizontal: 32, paddingVertical: 48, minHeight: touch },
 });
