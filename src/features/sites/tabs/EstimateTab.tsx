@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { useEstimate, useSaveEstimate } from '@/data/repositories/phase3Repos';
 import { shareHtmlAsPdf } from '@/data/repositories/payRepos';
 import { useSync } from '@/data/SyncProvider';
@@ -22,7 +22,7 @@ import { AiMeasureSheet } from '../AiMeasureSheet';
 
 /** Estimate — the "Site estimate" artboard: work → area × rate, discount, GST, quote. */
 export function EstimateTab({ site }: { site: SiteRow }) {
-  const ws = useWorkspace();
+  const biz = useBusiness();
   const { colors } = useTheme();
   const { online } = useSync();
   const q = useEstimate(site.id);
@@ -52,9 +52,7 @@ export function EstimateTab({ site }: { site: SiteRow }) {
     `The site budget changes from ${formatINR(Number(site.total_budget || 0))} to ${formatINR(e.final_estimate_total)}. Budget-used % and profit use the new figure.`,
     [{ text: 'Cancel', style: 'cancel' }, { text: 'Update budget', onPress: () => persist(true) }]);
 
-  const send = () => shareHtmlAsPdf(quotationHtml(site, e, {
-    name: ws.org?.name ?? ws.displayName, gstin: ws.profile?.gstin ?? ws.profile?.gst_number, phone: ws.org?.phone_number, address: ws.org?.address, tagline: ws.profile?.tagline,
-  }, `Q-${site.site_name.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`), `Quotation · ${site.site_name}`)
+  const send = () => shareHtmlAsPdf(quotationHtml(site, e, biz, `Q-${site.site_name.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`), `Quotation · ${site.site_name}`)
     .catch((err) => Alert.alert("Couldn't make the quotation", (err as Error).message));
 
   const update = (c: MeasurementCategory) => { setCats((list) => list.map((x) => (x.id === c.id ? c : x))); setDirty(true); };

@@ -7,7 +7,7 @@ import { addDays, format, parseISO, startOfWeek } from 'date-fns';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
 import type { AttendanceRow } from '@/features/attendance/register';
 import type { ClientPaymentRow, SiteRow } from './logic';
-import { light } from '@/theme/tokens';
+import { amountInWords, asBusiness, businessFooterHtml, businessHeaderHtml, esc, paymentDetailsHtml, pdfBaseCss, type BusinessInput } from '@/features/business/business';
 
 export type BillingWeek = { start: string; end: string; label: string; shifts: number; amount: number; received: number; status: 'Paid' | 'Part paid' | 'Due' | 'This week'; tone: 'ok' | 'warn' | 'mute' | 'acc' };
 
@@ -39,29 +39,25 @@ export function billingTotals(site: SiteRow, weeks: BillingWeek[], payments: Cli
   return { billed, received, due: Math.max(0, billed - received) };
 }
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-export function invoiceHtml(site: SiteRow, weeks: BillingWeek[], payments: ClientPaymentRow[], biz: { name: string; gstin?: string | null; phone?: string | null; address?: string | null }, invoiceNo: string) {
+export function invoiceHtml(site: SiteRow, weeks: BillingWeek[], payments: ClientPaymentRow[], bizIn: BusinessInput, invoiceNo: string) {
+  const biz = asBusiness(bizIn);
   const t = billingTotals(site, weeks, payments);
   const lines = site.site_type === 'Labour-Based'
     ? weeks.map((w) => `<tr><td>${esc(w.label)}</td><td class="r">${esc(w.shifts)}</td><td class="r">${esc(formatINR(Number(site.client_rate_per_shift || 0)))}</td><td class="r">${esc(formatINR(w.amount))}</td></tr>`).join('')
     : `<tr><td>Painting work as agreed (contract)</td><td class="r">—</td><td class="r">—</td><td class="r">${esc(formatINR(t.billed))}</td></tr>`;
   const pays = payments.filter((p) => p.site_id === site.id).sort((a, b) => a.payment_date.localeCompare(b.payment_date))
     .map((p) => `<tr><td>${esc(format(parseISO(p.payment_date), 'd MMM yyyy'))} · ${esc(p.payment_mode)}${p.transaction_ref ? ` · ${esc(p.transaction_ref)}` : ''}</td><td class="r">${esc(formatINR(Number(p.amount)))}</td></tr>`).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Invoice</title><style>
-  @page { margin: 18mm 14mm; } body { font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; color: ${light.ink}; font-size: 12pt; }
-  .hd { display: flex; justify-content: space-between; border-bottom: 2px solid ${light.acc}; padding-bottom: 8px; }
-  h1 { font-size: 20pt; margin: 0; } .sub { color: ${light.ink3}; font-size: 10.5pt; } h2 { font-size: 13pt; margin: 18px 0 6px; color: ${light.ink2}; }
-  table { width: 100%; border-collapse: collapse; } td, th { padding: 6px 4px; border-bottom: 1px solid ${light.line}; text-align: left; }
-  th { font-size: 10pt; color: ${light.ink3}; } .r { text-align: right; font-variant-numeric: tabular-nums; }
-  .tot td { font-weight: 700; font-size: 13pt; border-top: 2px solid ${light.ink}; border-bottom: 0; }
-  </style></head><body>
-  <div class="hd"><div><h1>${esc(biz.name)}</h1><div class="sub">${biz.gstin ? `GSTIN ${esc(biz.gstin)}<br>` : ''}${esc(biz.address ?? '')} ${esc(biz.phone ?? '')}</div></div>
-  <div style="text-align:right"><div style="font-weight:700;font-size:14pt">Invoice</div><div class="sub">${esc(invoiceNo)}<br>${esc(format(new Date(), 'd MMM yyyy'))}</div></div></div>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${esc(invoiceNo)}</title><style>${pdfBaseCss}</style></head><body>
+  ${businessHeaderHtml(biz, { title: biz.gstin ? 'Tax invoice' : 'Invoice', lines: [['Invoice no.', invoiceNo], ['Date', format(new Date(), 'd MMM yyyy')]] })}
   <h2>Bill to</h2><div style="font-weight:700">${esc(site.client_name)}</div><div class="sub">${esc(site.site_name)}${site.address ? ` · ${esc(site.address)}` : ''}</div>
   <h2>Work</h2><table><tr><th>${site.site_type === 'Labour-Based' ? 'Week' : 'Item'}</th><th class="r">Shifts</th><th class="r">Rate</th><th class="r">Amount</th></tr>${lines}
   <tr class="tot"><td colspan="3">Total</td><td class="r">${esc(formatINR(t.billed))}</td></tr></table>
   ${pays ? `<h2>Received</h2><table>${pays}<tr class="tot"><td>Total received</td><td class="r">${esc(formatINR(t.received))}</td></tr></table>` : ''}
   <h2>Balance due</h2><table><tr class="tot"><td>Due</td><td class="r">${esc(formatINR(t.due))}</td></tr></table>
+  <div class="sub" style="margin-top:6px"><b>Amount due in words:</b> ${esc(amountInWords(t.due))}</div>
+  ${paymentDetailsHtml(biz)}
+  <div style="margin-top:28px;text-align:right" class="sub">For <b>${esc(biz.name)}</b><br><br><br>Authorised signatory</div>
+  ${businessFooterHtml(biz)}
   </body></html>`;
 }

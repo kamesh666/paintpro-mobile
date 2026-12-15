@@ -5,7 +5,7 @@ import { RECOLOUR_SKSL, paintUniform, usedColours, type Painted, type Room } fro
 import { roomImages } from './roomAssets';
 
 /** Business details printed at the top of the card. Empty fields are skipped. */
-export interface CardBusiness { name: string; services?: string | null; tagline?: string | null; phone?: string | null; address?: string | null; logoUrl?: string | null }
+export interface CardBusiness { name: string; services?: string | null; tagline?: string | null; phone?: string | null; email?: string | null; gstin?: string | null; address?: string | null; logoUrl?: string | null }
 
 const W = 1080;
 const PAD = 56;
@@ -93,8 +93,8 @@ export async function renderShareCard(room: Room, painted: Painted, biz: CardBus
   const name = para([{ text: biz.name || 'PaintPro', size: 46, weight: FontWeight.Bold }], textW, 2);
   const lines = [biz.services, biz.tagline].filter(Boolean).join(' · ');
   const sub = lines ? para([{ text: lines, size: 28, color: light.ink2 }], textW, 2) : null;
-  const contact = [biz.phone, biz.address].filter(Boolean).join('  ·  ');
-  const contactP = contact ? para([{ text: contact, size: 26, color: light.ink3 }], textW, 2) : null;
+  const contact = [[biz.phone, biz.email].filter(Boolean).join('  ·  '), biz.address, biz.gstin ? `GSTIN ${biz.gstin}` : null].filter(Boolean).join('\n');
+  const contactP = contact ? para([{ text: contact, size: 26, color: light.ink3 }], textW, 4) : null;
   const headText = name.getHeight() + (sub ? 6 + sub.getHeight() : 0) + (contactP ? 6 + contactP.getHeight() : 0);
   const headH = PAD + Math.max(LOGO, headText) + PAD;
 

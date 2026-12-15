@@ -15,6 +15,7 @@ import { ListGroup, ListRow } from '@/components/Surfaces';
 import { useSites } from '@/data/repositories/sitesRepo';
 import { useAddPhoto, useServerFeatures } from '@/data/repositories/siteRepos';
 import { useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { can } from '@/auth/permissions';
 import { ROOMS, RECOLOUR_SKSL, paintList, paintUniform, surfaceAt, type PaintChoice, type Painted, type Room } from '@/features/visualiser/logic';
 import { roomImages } from '@/features/visualiser/roomAssets';
@@ -44,7 +45,7 @@ export default function Visualiser() {
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const ws = useWorkspace();
+  const biz = useBusiness();
   const canvas = useCanvasRef();
   const photo = useImage(roomImages[`${room.id}/${room.base}`]);
 
@@ -78,10 +79,8 @@ export default function Visualiser() {
   const snapshot = async () => {
     try {
       const bytes = await withTimeout(renderShareCard(room, painted, {
-        name: ws.profile?.business_name || ws.org?.name || ws.displayName,
-        services: ws.profile?.trade_specialization, tagline: ws.profile?.tagline,
-        phone: ws.org?.phone_number || ws.profile?.phone_number, address: ws.org?.address || ws.profile?.address,
-        logoUrl: ws.profile?.logo_url,
+        name: biz.name, services: biz.services, tagline: biz.tagline, phone: biz.phone, email: biz.email,
+        gstin: biz.gstin, address: [biz.address, biz.state].filter(Boolean).join(', '), logoUrl: biz.logoUrl,
       }, new Date(), photo), 25000, 'making the colour plan');
       return writeJpeg(bytes, 'colour-plan');
     } catch (e) {

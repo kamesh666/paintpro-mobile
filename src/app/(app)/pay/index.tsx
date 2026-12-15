@@ -4,6 +4,7 @@ import { Redirect, router } from 'expo-router';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { Alert } from 'react-native';
 import { useRole, useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { fetchBankAccounts, shareHtmlAsPdf } from '@/data/repositories/payRepos';
 import { bankSheetHtml, bankSheetRows } from '@/features/pay/bankSheet';
 import { ExportSheet } from '@/features/pay/ExportSheet';
@@ -28,6 +29,7 @@ const iso = (d: Date) => format(d, 'yyyy-MM-dd');
 export default function PayScreen() {
   const { can } = useRole();
   const ws = useWorkspace();
+  const biz = useBusiness();
   const { colors } = useTheme();
   const thisMonday = startOfWeek(new Date(), { weekStartsOn: 1 });
   const [monday, setMonday] = useState(thisMonday);
@@ -100,7 +102,7 @@ export default function PayScreen() {
               <Button title="Bank sheet" icon="share" variant="secondary" style={{ flex: 1 }} onPress={async () => {
                 try {
                   const banks = await fetchBankAccounts(ws.orgId);
-                  await shareHtmlAsPdf(bankSheetHtml(bankSheetRows(o.statements, banks), { business: ws.org?.name ?? ws.displayName, weekLabel: formatWeekLabel(start, end) }), 'Bank transfer sheet');
+                  await shareHtmlAsPdf(bankSheetHtml(bankSheetRows(o.statements, banks), { business: biz, weekLabel: formatWeekLabel(start, end) }), 'Bank transfer sheet');
                 } catch (e) { Alert.alert("Couldn't make the sheet", `${(e as Error).message}${'\n\n'}Bank details need internet.`); }
               }} />
           ) : null}

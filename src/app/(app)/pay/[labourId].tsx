@@ -3,7 +3,8 @@ import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { addDays, format, parseISO } from 'date-fns';
-import { useRole, useWorkspace } from '@/auth/AuthProvider';
+import { useRole } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { useBankDetails } from '@/data/repositories/peopleRepos';
 import { newPaymentId, shareHtmlAsPdf, useDisburse } from '@/data/repositories/payRepos';
 import { useSites } from '@/data/repositories/sitesRepo';
@@ -30,7 +31,7 @@ const shiftLabel = (n: number) => (n === 0.5 ? '½' : n === 1.5 ? '1½' : String
 /** Worker statement — the "Worker statement" artboard, with the "Pay a painter" sheet. */
 export default function WorkerStatementScreen() {
   const { labourId, week } = useLocalSearchParams<{ labourId: string; week: string }>();
-  const ws = useWorkspace();
+  const biz = useBusiness();
   const { can } = useRole();
   const { colors } = useTheme();
   const { online } = useSync();
@@ -79,7 +80,7 @@ export default function WorkerStatementScreen() {
   };
 
   const slip = () => shareHtmlAsPdf(salarySlipHtml(s, {
-    business: ws.org?.name ?? ws.displayName, gstin: ws.profile?.gstin ?? ws.profile?.gst_number, phone: ws.org?.phone_number ?? ws.profile?.phone_number,
+    business: biz,
     siteName: (id) => (id ? siteName.get(id) ?? 'Site' : 'Casual work'), weekLabel: formatWeekLabel(week, end),
   }), `Salary slip · ${s.labour.name}`).catch((e) => Alert.alert("Couldn't make the slip", (e as Error).message));
 

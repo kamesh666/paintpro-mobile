@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { format, parseISO } from 'date-fns';
-import { useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { useAddClientPayment, useSiteLedger } from '@/data/repositories/siteRepos';
 import { shareHtmlAsPdf } from '@/data/repositories/payRepos';
 import { useSync } from '@/data/SyncProvider';
@@ -23,7 +23,7 @@ const MODES = ['Cash', 'GPay', 'PhonePe'] as const;
 
 /** Billing + client payments — the "Site billing" artboard (contractor only). */
 export function BillingTab({ site }: { site: SiteRow }) {
-  const ws = useWorkspace();
+  const biz = useBusiness();
   const { colors } = useTheme();
   const { online } = useSync();
   const ledger = useSiteLedger();
@@ -53,7 +53,7 @@ export function BillingTab({ site }: { site: SiteRow }) {
   };
 
   const invoice = () => shareHtmlAsPdf(
-    invoiceHtml(site, weeks, payments, { name: ws.org?.name ?? ws.displayName, gstin: ws.profile?.gstin ?? ws.profile?.gst_number, phone: ws.org?.phone_number, address: ws.org?.address },
+    invoiceHtml(site, weeks, payments, biz,
       `INV-${site.site_name.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}-${format(new Date(), 'yyMMdd')}`),
     `Invoice · ${site.site_name}`).catch((e) => Alert.alert("Couldn't make the invoice", (e as Error).message));
 

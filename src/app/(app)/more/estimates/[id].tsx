@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { shareHtmlAsPdf } from '@/data/repositories/payRepos';
 import { newId } from '@/data/ids';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -32,7 +32,7 @@ const PRESETS: { name: string; spec: string; rate: number }[] = [
 /** One standalone estimate: client, work × rate, discount, GST, then share the quotation PDF. Changes save as you type. */
 export default function EstimateEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const ws = useWorkspace();
+  const biz = useBusiness();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { list, save, remove, duplicate } = useQuickEstimates();
@@ -73,7 +73,7 @@ export default function EstimateEditor() {
     shareHtmlAsPdf(quotationHtml(
       { client_name: draft.client.trim(), site_name: draft.place.trim(), phone: draft.phone.trim() },
       totals,
-      { name: ws.org?.name ?? ws.displayName, gstin: ws.profile?.gstin ?? ws.profile?.gst_number, phone: ws.org?.phone_number, address: ws.org?.address, tagline: ws.profile?.tagline },
+      biz,
       draft.number,
     ), `Quotation ${draft.number} · ${draft.client.trim()}`).catch((err) => Alert.alert("Couldn't make the quotation", (err as Error).message));
   };

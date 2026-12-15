@@ -1,3 +1,4 @@
+import { asBusiness, type BusinessInput } from '@/features/business/business';
 import type { Attendance, Labour, SalaryAdvance, WeeklyPayment, Site, SiteMaterialItem, SiteExpense } from '@shared/types';
 import { computeWeeklyPayrollOverview, paymentAmountPaid } from '@shared/lib/calculators/payroll-calculator';
 import { getFiscalMonthsForYear } from '@shared/utils/fiscalYear';
@@ -173,7 +174,8 @@ function fmt(v: Cell, f?: ColumnFormat): string {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const right = (f?: ColumnFormat) => f === 'money' || f === 'number' || f === 'shifts';
 
-export function reportHtml(spec: ReportSpec, business: string): string {
+export function reportHtml(spec: ReportSpec, business: BusinessInput): string {
+  const biz = asBusiness(business);
   const stamp = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
   const tables = spec.tables.map((t) => `
     ${t.title ? `<h3>${esc(t.title)}</h3>` : ''}
@@ -194,7 +196,7 @@ export function reportHtml(spec: ReportSpec, business: string): string {
     tfoot td{font-weight:700;border-top:1.5px solid #111827}.empty{text-align:center;color:#6B7280;padding:16px}
     .notes{color:#6B7280;margin-top:12px}footer{margin-top:18px;color:#9CA3AF;font-size:9px}
   </style></head><body>
-    <header><div><h1>${esc(spec.title)}</h1>${spec.subtitle ? `<h2>${esc(spec.subtitle)}</h2>` : ''}</div><div class="biz"><b>${esc(business)}</b><br/>Generated ${esc(stamp)}</div></header>
+    <header><div><h1>${esc(spec.title)}</h1>${spec.subtitle ? `<h2>${esc(spec.subtitle)}</h2>` : ''}</div><div class="biz"><b>${esc(biz.name)}</b>${[biz.phone, biz.email].filter(Boolean).length ? `<br/>${[biz.phone, biz.email].filter(Boolean).map(esc).join(' · ')}` : ''}${biz.gstin ? `<br/>GSTIN ${esc(biz.gstin)}` : ''}<br/>Generated ${esc(stamp)}</div></header>
     ${spec.summary?.length ? `<div class="sum">${spec.summary.map((s) => `<div><span>${esc(s.label)}</span><b class="${s.tone ?? ''}">${esc(s.value)}</b></div>`).join('')}</div>` : ''}
     ${tables}
     ${spec.notes?.length ? `<div class="notes">${spec.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>` : ''}
