@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/AppText';
 import { NavBar, Screen, ScreenHeader } from '@/components/Chrome';
@@ -15,12 +15,14 @@ import { StagesTab } from '@/features/sites/tabs/StagesTab';
 import { BillingTab } from '@/features/sites/tabs/BillingTab';
 import { EstimateTab } from '@/features/sites/tabs/EstimateTab';
 import { PlannerTab } from '@/features/sites/tabs/PlannerTab';
+import { CrewTab } from '@/features/sites/tabs/CrewTab';
+import { font } from '@/theme/tokens';
 import { useRole } from '@/auth/AuthProvider';
 
-const TABS = ['Overview', 'Materials', 'Expenses', 'Photos', 'Stages', 'Planner', 'Estimate', 'Billing'] as const;
+const TABS = ['Overview', 'Crew', 'Materials', 'Expenses', 'Photos', 'Stages', 'Planner', 'Estimate', 'Billing'] as const;
 type Tab = (typeof TABS)[number];
 
-/** Project detail: back link, large title, pill section tabs (Mobile app artboards). Billing is contractor-only. */
+/** Project detail: back link, large title with Edit, pill section tabs (Mobile app artboards). Billing is contractor-only. */
 export default function SiteDetailScreen() {
   const { id, tab } = useLocalSearchParams<{ id: string; tab?: Tab }>();
   const { colors } = useTheme();
@@ -41,7 +43,13 @@ export default function SiteDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <ScreenHeader back="Projects" title={site.site_name} />
+      <ScreenHeader back="Projects" title={site.site_name} right={can('sites.manage') ? (
+        <Pressable onPress={() => router.push({ pathname: '/sites/edit', params: { id: site.id } })} accessibilityRole="button"
+          accessibilityLabel={`Edit ${site.site_name} details`} hitSlop={8}
+          style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: colors.wash2 }}>
+          <AppText tone="acc" style={{ fontFamily: font.semibold, fontSize: 15 }}>Edit</AppText>
+        </Pressable>
+      ) : undefined} />
       <AppText variant="caption" style={{ paddingHorizontal: 20, marginTop: -4, paddingBottom: 10 }} numberOfLines={1}>
         {site.site_type}{site.address ? ` · ${site.address}` : ''} · {site.client_name}
       </AppText>
@@ -55,6 +63,7 @@ export default function SiteDetailScreen() {
         : active === 'Billing' && can('clientPayments.manage') ? <BillingTab site={site} />
         : active === 'Estimate' && can('clientPayments.manage') ? <EstimateTab site={site} />
         : active === 'Planner' ? <PlannerTab site={site} />
+        : active === 'Crew' ? <CrewTab site={site} />
         : <StagesTab site={site} />}
     </View>
   );

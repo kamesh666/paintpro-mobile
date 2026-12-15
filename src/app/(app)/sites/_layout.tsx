@@ -3,5 +3,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 export default function SitesLayout() {
   const { colors } = useTheme();
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }} />;
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
+      <Stack.Screen name="edit" options={{ presentation: 'modal' }} />
+    </Stack>
+  );
 }
