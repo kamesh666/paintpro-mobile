@@ -19,7 +19,7 @@ import { CrewTab } from '@/features/sites/tabs/CrewTab';
 import { font } from '@/theme/tokens';
 import { useRole } from '@/auth/AuthProvider';
 
-const TABS = ['Overview', 'Crew', 'Materials', 'Expenses', 'Photos', 'Stages', 'Planner', 'Estimate', 'Billing'] as const;
+const TABS = ['Overview', 'Crew & shifts', 'Materials', 'Expenses', 'Photos', 'Stages', 'Planner', 'Estimate', 'Billing'] as const;
 type Tab = (typeof TABS)[number];
 
 /** Project detail: back link, large title with Edit, pill section tabs (Mobile app artboards). Billing is contractor-only. */
@@ -63,7 +63,7 @@ export default function SiteDetailScreen() {
         : active === 'Billing' && can('clientPayments.manage') ? <BillingTab site={site} />
         : active === 'Estimate' && can('clientPayments.manage') ? <EstimateTab site={site} />
         : active === 'Planner' ? <PlannerTab site={site} />
-        : active === 'Crew' ? <CrewTab site={site} />
+        : active === 'Crew & shifts' ? <CrewTab site={site} />
         : <StagesTab site={site} />}
     </View>
   );

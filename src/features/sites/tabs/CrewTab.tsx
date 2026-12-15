@@ -1,170 +1,268 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { useRole, useWorkspace } from '@/auth/AuthProvider';
 import { initials } from '@/auth/workspace';
-import { useLabours } from '@/data/repositories/fieldRepos';
-import { crewCtx, useCrewRange, useSaveCrew } from '@/data/repositories/peopleRepos';
-import { useSites } from '@/data/repositories/sitesRepo';
+import { useLabours, useSaveAttendanceDay } from '@/data/repositories/fieldRepos';
+import { newId } from '@/data/ids';
 import { useTheme } from '@/theme/ThemeProvider';
 import { font } from '@/theme/tokens';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
 import { AppText } from '@/components/AppText';
+import { Bar } from '@/components/Bar';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Chrome';
+import { Sheet } from '@/components/Sheet';
 import { Avatar, Card, EmptyState } from '@/components/Surfaces';
-import { isActivePainter } from '@/features/painters/logic';
-import { projectCrew, projectDaysOps, siteLetters, weekDates } from '@/features/crew/logic';
-import type { LabourRow } from '@/features/attendance/register';
-import type { SiteRow } from '../logic';
+import { weekDates } from '@/features/crew/logic';
+import { SHIFT_OPTIONS, buildDrafts, diffForSave, setShift, setSite, type AttendanceRow, type LabourRow, type Shift } from '@/features/attendance/register';
+import { useSitesWithMoney } from '../useSiteData';
+import { shiftMatrix, shiftText, workReport } from '../shiftMatrix';
+import { barTone, type SiteRow } from '../logic';
+
+const NAME_W = 132;
+const DAY_W = 50;
+const pct = (v: number, of: number) => (of > 0 ? `${(Math.round((v / of) * 1000) / 10).toLocaleString('en-IN')}%` : '—');
 
 /**
- * Crew — who works on this project, day by day. Tap a day to put a worker on or off this project;
- * putting them on moves them off any other project that day (same rule as the crew plan).
+ * Crew & shifts — the web's "Weekly Attendance & Shift Grid" for one project:
+ * week KPIs, then a painter × day matrix of shifts worked here, with wages and % of the contract.
+ * Tap a day to change a painter's shift on this project (same rule as the register: one row per painter per day).
  */
 export function CrewTab({ site }: { site: SiteRow }) {
-  const ws = useWorkspace();
   const { can } = useRole();
   const { colors } = useTheme();
-  const editable = can('crew.plan') && site.status !== 'Completed';
-  const [monday, setMonday] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
-  const dates = useMemo(() => weekDates(monday), [monday]);
+  const data = useSitesWithMoney();
   const labours = useLabours();
-  const sites = useSites();
-  const crew = useCrewRange(dates[0], dates[6]);
-  const save = useSaveCrew(dates[0], dates[6]);
+  const [monday, setMonday] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [showAll, setShowAll] = useState(false);
+  const [cell, setCell] = useState<{ labour: LabourRow; date: string } | null>(null);
 
-  const rows = useMemo(() => crew.data ?? [], [crew.data]);
-  const here = useMemo(() => projectCrew(rows, site.id, dates), [rows, site.id, dates]);
-  const letter = useMemo(() => siteLetters(sites.data ?? []), [sites.data]);
-  const siteName = useMemo(() => new Map((sites.data ?? []).map((s) => [s.id, s.site_name])), [sites.data]);
-  const painters = useMemo(() => (labours.data ?? []).filter(isActivePainter), [labours.data]);
-  const onCrew = painters.filter((p) => here.has(p.id));
-  const others = painters.filter((p) => !here.has(p.id));
-  const shifts = rows.filter((r) => r.site_id === site.id && dates.includes(r.date)).reduce((s, r) => s + Number(r.shift_count), 0);
-  const wages = onCrew.reduce((s, p) => s + (here.get(p.id)?.size ?? 0) * Number(p.daily_wage || 0), 0);
-
+  const dates = useMemo(() => weekDates(monday), [monday]);
+  const all = useMemo(() => labours.data ?? [], [labours.data]);
+  const m = useMemo(() => shiftMatrix(data.attendance, all, site.id, dates, showAll), [data.attendance, all, site.id, dates, showAll]);
+  const money = data.bySite.get(site.id)?.money;
+  const seesMoney = can('payroll.view');
+  const editable = can('attendance.mark') && site.status !== 'Completed';
+  const contract = site.site_type !== 'Labour-Based';
+  const value = money?.billing ?? Number(site.total_budget || 0);
+  const today = format(new Date(), 'yyyy-MM-dd');
   const thisMonday = startOfWeek(new Date(), { weekStartsOn: 1 });
-  const label = format(monday, 'yyyy-MM-dd') === format(thisMonday, 'yyyy-MM-dd') ? 'This week'
-    : format(monday, 'yyyy-MM-dd') === format(addDays(thisMonday, 7), 'yyyy-MM-dd') ? 'Next week' : 'Week';
-  const workDays = dates.slice(0, 6); // Mon–Sat
+  const isThis = format(monday, 'yyyy-MM-dd') === format(thisMonday, 'yyyy-MM-dd');
+  const range = `${format(monday, 'MMM d')} – ${format(addDays(monday, 6), 'MMM d, yyyy')}`;
+  const dayLabels = dates.map((d) => format(new Date(`${d}T12:00:00`), 'EEE'));
 
-  const set = (p: LabourRow, days: string[], on: boolean) => {
-    const ops = projectDaysOps(rows, p.id, site.id, days, on, crewCtx(ws));
-    if (ops.length) save.mutate(ops);
-  };
+  const shareReport = () => Share.share({ message: workReport(site.site_name, range, m, dayLabels, seesMoney) })
+    .catch((e) => Alert.alert("Couldn't share", (e as Error).message));
 
-  const row = (p: LabourRow) => {
-    const mine = here.get(p.id);
-    const full = workDays.every((d) => mine?.has(d));
-    return (
-      <View key={p.id} style={[styles.row, { borderBottomColor: colors.rowLine }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Avatar label={initials(p.name)} size={40} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText variant="bodyMedium" numberOfLines={1}>{p.name}</AppText>
-            <AppText variant="caption" numberOfLines={1}>{p.role} · {formatINR(Number(p.daily_wage || 0))}/day{mine?.size ? ` · ${mine.size} ${mine.size === 1 ? 'day' : 'days'}` : ''}</AppText>
-          </View>
-          {p.phone_number ? (
-            <Pressable onPress={() => Linking.openURL(`tel:${p.phone_number}`)} accessibilityRole="button" accessibilityLabel={`Call ${p.name}`} hitSlop={6}
-              style={[styles.call, { backgroundColor: colors.chipOkBg }]}>
-              <AppText style={{ color: colors.chipOkFg, fontFamily: font.semibold, fontSize: 13 }}>Call</AppText>
-            </Pressable>
-          ) : null}
-        </View>
-        <View style={styles.days}>
-          {dates.map((d) => {
-            const on = !!mine?.has(d);
-            const elsewhere = !on ? rows.find((r) => r.labour_id === p.id && r.date === d) : undefined;
-            const day = format(new Date(`${d}T12:00:00`), 'EEEEE');
-            return (
-              <Pressable key={d} disabled={!editable} onPress={() => set(p, [d], !on)}
-                accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: !editable }}
-                accessibilityLabel={`${p.name}, ${format(new Date(`${d}T12:00:00`), 'EEEE d MMM')}${on ? ', on this project' : elsewhere ? `, at ${siteName.get(elsewhere.site_id) ?? 'another project'}` : ''}`}
-                style={[styles.day, on ? { backgroundColor: colors.acc } : { backgroundColor: colors.wash2 }]}>
-                <AppText style={{ fontSize: 11, color: on ? '#fff' : colors.ink3, fontFamily: font.medium }}>{day}</AppText>
-                <AppText style={{ fontSize: 12, color: on ? '#fff' : colors.ink2, fontFamily: font.bold }}>
-                  {on ? '✓' : elsewhere ? letter.get(elsewhere.site_id) ?? '•' : ''}
-                </AppText>
-              </Pressable>
-            );
-          })}
-          {editable ? (
-            <Pressable onPress={() => set(p, workDays, !full)} accessibilityRole="button"
-              accessibilityLabel={full ? `Take ${p.name} off this project Monday to Saturday` : `Put ${p.name} on this project Monday to Saturday`}
-              style={[styles.week, { borderColor: colors.line2 }]}>
-              <AppText variant="label" tone={full ? 'bad' : 'acc'} style={{ fontSize: 12 }}>{full ? 'Clear' : 'Mon–Sat'}</AppText>
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-    );
-  };
+  if (data.isPending || labours.isPending) return <EmptyState title="Loading…" />;
+
+  const kpi = (label: string, tone: string, big: string, sub: string, bar?: number) => (
+    <Card padded style={styles.kpi}>
+      <AppText style={{ fontSize: 11, fontFamily: font.semibold, color: tone }}>{label}</AppText>
+      <AppText numeric style={{ fontSize: 24, lineHeight: 30, fontFamily: font.bold, color: tone }}>{big}</AppText>
+      {bar != null ? <Bar segments={[{ pct: Math.min(100, bar), tone: barTone(bar) }]} label={`${bar}% of budget used`} /> : null}
+      <AppText variant="caption" style={{ fontSize: 12 }}>{sub}</AppText>
+    </Card>
+  );
 
   return (
-    <Screen contentContainerStyle={{ gap: 14, paddingTop: 4, paddingBottom: 32 }}>
-      <View style={styles.weekBar}>
-        <Pressable onPress={() => setMonday((m) => addDays(m, -7))} accessibilityRole="button" accessibilityLabel="Previous week" hitSlop={8} style={styles.arrow}>
-          <AppText tone="acc" style={{ fontSize: 22 }}>‹</AppText>
-        </Pressable>
-        <View style={{ alignItems: 'center' }}>
-          <AppText variant="bodyMedium">{label}</AppText>
-          <AppText variant="caption">{format(monday, 'd MMM')} – {format(addDays(monday, 6), 'd MMM')}</AppText>
+    <View style={{ flex: 1 }}>
+      <Screen contentContainerStyle={{ gap: 14, paddingTop: 4, paddingBottom: 32 }}>
+        <Card padded style={{ gap: 10 }}>
+          <AppText variant="title3">Weekly attendance & shift grid</AppText>
+          <AppText variant="caption">
+            Monday–Sunday shifts on {site.site_name}. {contract ? 'Fixed-price contract: labour cost is shown against the contract value.' : `Labour-based: billed at ${formatINR(Number(site.client_rate_per_shift || 0))} per shift.`}
+          </AppText>
+          <Button title="Share work report" icon="share" variant="secondary" compact onPress={shareReport} disabled={m.shifts === 0} />
+        </Card>
+
+        <View style={styles.weekBar}>
+          <Pressable onPress={() => setMonday((d) => addDays(d, -7))} accessibilityRole="button" accessibilityLabel="Previous week" style={[styles.arrow, { backgroundColor: colors.wash2 }]}>
+            <AppText tone="acc" style={{ fontSize: 20 }}>‹</AppText>
+          </Pressable>
+          <View style={{ alignItems: 'center' }}>
+            <AppText variant="caption" style={{ fontSize: 11 }}>{isThis ? 'Current week' : 'Billing period (Mon – Sun)'}</AppText>
+            <AppText variant="bodyMedium">{range}</AppText>
+          </View>
+          <Pressable onPress={() => setMonday((d) => addDays(d, 7))} accessibilityRole="button" accessibilityLabel="Next week" style={[styles.arrow, { backgroundColor: colors.wash2 }]}>
+            <AppText tone="acc" style={{ fontSize: 20 }}>›</AppText>
+          </Pressable>
         </View>
-        <Pressable onPress={() => setMonday((m) => addDays(m, 7))} accessibilityRole="button" accessibilityLabel="Next week" hitSlop={8} style={styles.arrow}>
-          <AppText tone="acc" style={{ fontSize: 22 }}>›</AppText>
-        </Pressable>
-      </View>
 
-      <Card padded style={{ flexDirection: 'row' }}>
-        {[[String(onCrew.length), onCrew.length === 1 ? 'worker' : 'workers'], [String(shifts), 'shifts'], [formatINR(wages), 'wages']].map(([v, k]) => (
-          <View key={k} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-            <AppText variant="title2" numeric>{v}</AppText>
-            <AppText variant="caption">{k}</AppText>
-          </View>
-        ))}
-      </Card>
+        <View style={styles.kpis}>
+          {kpi('Total shifts', colors.acc, `${shiftText(m.shifts)}`, `${m.painters} ${m.painters === 1 ? 'painter' : 'painters'} worked`)}
+          {seesMoney ? kpi('Labour cost this week', colors.bad, formatINR(m.wage), contract ? `${pct(m.wage, value)} of the contract` : `Billed ${formatINR(m.shifts * Number(site.client_rate_per_shift || 0))}`) : null}
+          {seesMoney && money ? kpi('Spent to date', colors.acc, formatINR(money.spent), contract ? `${money.usedPct}% of ${formatINR(money.budget)}` : `${formatINR(money.billing)} billed so far`, contract ? money.usedPct : undefined) : null}
+          {seesMoney && money ? kpi(contract ? 'Contract margin left' : 'Expected profit', money.expectedProfit > 0 ? colors.ok : colors.bad, formatINR(money.expectedProfit), `${pct(money.expectedProfit, money.billing)} of the ${contract ? 'contract' : 'billing'}`) : null}
+        </View>
 
-      {crew.isPending || labours.isPending ? <EmptyState title="Loading…" /> : painters.length === 0 ? (
-        <EmptyState title="No workers yet" body="Add workers in More › Workers, then plan them here." />
-      ) : (
-        <>
-          <View style={{ gap: 8 }}>
-            <AppText variant="section" tone="ink3" style={{ paddingHorizontal: 20 }}>On this project</AppText>
-            {onCrew.length ? <Card style={{ paddingHorizontal: 16 }}>{onCrew.map(row)}</Card>
-              : <AppText variant="caption" style={{ paddingHorizontal: 20 }}>Nobody planned here {label.toLowerCase()}.{editable ? ' Add workers below.' : ''}</AppText>}
-          </View>
-          {editable ? (
-            <View style={{ gap: 8 }}>
-              <AppText variant="section" tone="ink3" style={{ paddingHorizontal: 20 }}>Add workers</AppText>
-              {showAll || others.length <= 6 ? (
-                others.length ? <Card style={{ paddingHorizontal: 16 }}>{others.map(row)}</Card>
-                  : <AppText variant="caption" style={{ paddingHorizontal: 20 }}>Every worker is on this project.</AppText>
-              ) : (
-                <View style={{ paddingHorizontal: 16 }}>
-                  <Button title={`Show ${others.length} more workers`} variant="secondary" onPress={() => setShowAll(true)} />
-                </View>
-              )}
-              <AppText variant="caption" style={{ paddingHorizontal: 20 }}>
-                A letter on a day means the worker is on another project then. Tapping that day moves them here.
-              </AppText>
+        <Card style={{ paddingVertical: 4 }}>
+          <View style={styles.matrixHead}>
+            <AppText variant="bodyMedium">Shifts by painter</AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <AppText variant="caption" style={{ fontSize: 12 }}>All painters</AppText>
+              <Switch value={showAll} onValueChange={setShowAll} accessibilityLabel="Show all registered painters, including 0 shifts"
+                trackColor={{ true: colors.acc, false: colors.line2 }} />
             </View>
-          ) : site.status === 'Completed' ? (
-            <AppText variant="caption" style={{ paddingHorizontal: 20 }}>This project is completed, so its crew can’t be changed.</AppText>
-          ) : null}
-        </>
-      )}
-    </Screen>
+          </View>
+          {m.rows.length === 0 ? (
+            <EmptyState title="No shifts this week" body={editable ? 'Turn on All painters and tap a day to mark a shift.' : undefined} />
+          ) : (
+            <View style={{ flexDirection: 'row' }}>
+              {/* Fixed name column */}
+              <View style={{ width: NAME_W }}>
+                <View style={[styles.headCell, { borderBottomColor: colors.line }]}><AppText tone="ink3" style={styles.headTxt}>Painter</AppText></View>
+                {m.rows.map((r) => (
+                  <View key={r.labour.id} style={[styles.bodyCell, { borderBottomColor: colors.rowLine, flexDirection: 'row', gap: 8, paddingLeft: 12 }]}>
+                    <Avatar label={initials(r.labour.name)} size={28} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <AppText numberOfLines={1} style={{ fontSize: 13, fontFamily: font.semibold }}>{r.labour.name}</AppText>
+                      <AppText variant="caption" numberOfLines={1} style={{ fontSize: 11 }}>{r.labour.role}{seesMoney ? ` · ₹${r.labour.daily_wage}/d` : ''}</AppText>
+                    </View>
+                  </View>
+                ))}
+                <View style={[styles.footCell, { backgroundColor: colors.wash, paddingLeft: 12 }]}>
+                  <AppText style={{ fontSize: 12, fontFamily: font.bold }}>Day total</AppText>
+                  {seesMoney ? <AppText variant="caption" style={{ fontSize: 11 }}>Labour cost</AppText> : null}
+                </View>
+              </View>
+              {/* Scrolling days and totals */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View>
+                  <View style={{ flexDirection: 'row' }}>
+                    {dates.map((d, i) => (
+                      <View key={d} style={[styles.headCell, { width: DAY_W, alignItems: 'center', borderBottomColor: colors.line, backgroundColor: d === today ? colors.accWash : undefined }]}>
+                        <AppText tone="ink3" style={styles.headTxt}>{dayLabels[i]}</AppText>
+                        <AppText tone="ink3" style={[styles.headTxt, { color: colors.ink }]}>{format(new Date(`${d}T12:00:00`), 'd')}</AppText>
+                      </View>
+                    ))}
+                    <View style={[styles.headCell, { width: 56, alignItems: 'center', borderBottomColor: colors.line, backgroundColor: colors.accWash }]}><AppText tone="ink3" style={[styles.headTxt, { color: colors.acc }]}>Total</AppText></View>
+                    {seesMoney ? <View style={[styles.headCell, { width: 80, alignItems: 'flex-end', borderBottomColor: colors.line }]}><AppText tone="ink3" style={styles.headTxt}>Wage</AppText></View> : null}
+                    {seesMoney && contract ? <View style={[styles.headCell, { width: 60, alignItems: 'flex-end', paddingRight: 12, borderBottomColor: colors.line }]}><AppText tone="ink3" style={[styles.headTxt, { color: colors.acc }]}>% of contract</AppText></View> : null}
+                  </View>
+                  {m.rows.map((r) => (
+                    <View key={r.labour.id} style={{ flexDirection: 'row' }}>
+                      {r.cells.map((c, i) => {
+                        const d = dates[i];
+                        const canTap = editable && r.labour.is_active && !r.labour.is_deleted;
+                        return (
+                          <Pressable key={d} disabled={!canTap} onPress={() => setCell({ labour: r.labour, date: d })}
+                            accessibilityRole="button" accessibilityLabel={`${r.labour.name}, ${format(new Date(`${d}T12:00:00`), 'EEEE d MMM')}: ${c ? `${shiftText(Number(c.shift_count))} shifts` : 'no shift'}${canTap ? '. Tap to change' : ''}`}
+                            style={[styles.bodyCell, { width: DAY_W, alignItems: 'center', borderBottomColor: colors.rowLine, backgroundColor: d === today ? colors.accWash : undefined }]}>
+                            {c ? (
+                              <View style={[styles.pill, { borderColor: colors.acc, backgroundColor: colors.surface }]}>
+                                <AppText style={{ fontSize: 13, fontFamily: font.bold, color: colors.acc }}>{shiftText(Number(c.shift_count))}</AppText>
+                              </View>
+                            ) : <AppText tone="ink3">{canTap ? '+' : '–'}</AppText>}
+                          </Pressable>
+                        );
+                      })}
+                      <View style={[styles.bodyCell, { width: 56, alignItems: 'center', borderBottomColor: colors.rowLine, backgroundColor: colors.accWash }]}>
+                        <View style={[styles.pill, { backgroundColor: r.shifts ? colors.acc : colors.wash2, borderColor: 'transparent' }]}>
+                          <AppText style={{ fontSize: 13, fontFamily: font.bold, color: r.shifts ? '#fff' : colors.ink3 }}>{shiftText(r.shifts)}</AppText>
+                        </View>
+                      </View>
+                      {seesMoney ? <View style={[styles.bodyCell, { width: 80, alignItems: 'flex-end', borderBottomColor: colors.rowLine }]}>
+                        <AppText numeric style={{ fontSize: 13, fontFamily: font.bold, color: colors.bad }}>{formatINR(r.wage)}</AppText>
+                      </View> : null}
+                      {seesMoney && contract ? <View style={[styles.bodyCell, { width: 60, alignItems: 'flex-end', paddingRight: 12, borderBottomColor: colors.rowLine }]}>
+                        <AppText numeric style={{ fontSize: 12, fontFamily: font.semibold, color: colors.acc }}>{pct(r.wage, value)}</AppText>
+                      </View> : null}
+                    </View>
+                  ))}
+                  <View style={{ flexDirection: 'row', backgroundColor: colors.wash }}>
+                    {m.days.map((d, i) => (
+                      <View key={dates[i]} style={[styles.footCell, { width: DAY_W, alignItems: 'center' }]}>
+                        <AppText style={{ fontSize: 13, fontFamily: font.bold }}>{d.shifts ? shiftText(d.shifts) : '0'}</AppText>
+                        {seesMoney ? <AppText style={{ fontSize: 10, color: d.cost ? colors.bad : colors.ink3 }}>{d.cost ? `₹${d.cost.toLocaleString('en-IN')}` : '–'}</AppText> : null}
+                      </View>
+                    ))}
+                    <View style={[styles.footCell, { width: 56, alignItems: 'center', backgroundColor: colors.acc }]}>
+                      <AppText style={{ fontSize: 15, fontFamily: font.bold, color: '#fff' }}>{shiftText(m.shifts)}</AppText>
+                    </View>
+                    {seesMoney ? <View style={[styles.footCell, { width: 80, alignItems: 'flex-end' }]}>
+                      <AppText numeric style={{ fontSize: 13, fontFamily: font.bold, color: colors.bad }}>{formatINR(m.wage)}</AppText>
+                    </View> : null}
+                    {seesMoney && contract ? <View style={[styles.footCell, { width: 60, alignItems: 'flex-end', paddingRight: 12 }]}>
+                      <AppText numeric style={{ fontSize: 12, fontFamily: font.bold, color: colors.acc }}>{pct(m.wage, value)}</AppText>
+                    </View> : null}
+                  </View>
+                </View>
+              </ScrollView>
+            </View>
+          )}
+        </Card>
+        <AppText variant="caption" style={{ paddingHorizontal: 20 }}>
+          Shifts: 1 full · 0.5 half · 1.5 · 2 double.{editable ? ' Tap a day to change it.' : ''} Swipe the grid sideways for totals.
+        </AppText>
+      </Screen>
+      {cell ? <ShiftSheet key={`${cell.labour.id}-${cell.date}`} site={site} labour={cell.labour} date={cell.date}
+        attendance={data.attendance} siteName={(id) => data.sites.find((s) => s.id === id)?.site_name ?? 'another project'}
+        onClose={() => setCell(null)} /> : null}
+    </View>
   );
 }
 
+/** Set one painter's shift on this project for one day. Uses the register's save (works offline). */
+function ShiftSheet({ site, labour, date, attendance, siteName, onClose }: {
+  site: SiteRow; labour: LabourRow; date: string; attendance: AttendanceRow[]; siteName: (id: string) => string; onClose: () => void;
+}) {
+  const ws = useWorkspace();
+  const { colors } = useTheme();
+  const save = useSaveAttendanceDay(date);
+  const saved = attendance.filter((a) => a.labour_id === labour.id && a.date === date);
+  const current = saved.find((a) => a.site_id === site.id && !a.is_casual_work);
+  const elsewhere = saved.find((a) => a !== current);
+
+  const pick = (shift: Shift) => {
+    let drafts = buildDrafts([labour], saved, { kind: 'site', siteId: site.id });
+    if (shift > 0) drafts = setSite(drafts, labour.id, site.id);
+    drafts = setShift(drafts, labour, shift);
+    const ops = diffForSave(drafts, date, { orgId: ws.orgId, ownerUserId: ws.org?.owner_id ?? ws.userId, newId: () => newId('att') });
+    if (ops.length === 0) return onClose();
+    save.mutate(drafts, { onSuccess: onClose, onError: (e) => Alert.alert("Couldn't save the shift", (e as Error).message) });
+  };
+
+  return (
+    <Sheet visible onClose={onClose} title={`${labour.name} · ${format(new Date(`${date}T12:00:00`), 'EEE d MMM')}`}>
+      <View style={{ gap: 14 }}>
+        {elsewhere && shiftOn(elsewhere) ? (
+          <AppText variant="caption" tone="warn">
+            Marked at {elsewhere.is_casual_work ? 'casual work' : siteName(elsewhere.site_id ?? '')} that day ({shiftText(Number(elsewhere.shift_count))}). Picking a shift moves them to {site.site_name}.
+          </AppText>
+        ) : null}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {SHIFT_OPTIONS.map((o) => {
+            const on = current ? Number(current.shift_count) === o.value : o.value === 0 && !elsewhere;
+            return (
+              <Pressable key={o.value} onPress={() => pick(o.value)} disabled={save.isPending}
+                accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={o.spoken}
+                style={[styles.opt, { backgroundColor: on ? colors.acc : colors.wash2 }]}>
+                <AppText style={{ fontSize: 18, fontFamily: font.bold, color: on ? '#fff' : colors.ink }}>{o.label}</AppText>
+                <AppText style={{ fontSize: 10, color: on ? '#fff' : colors.ink3 }}>{o.value === 0 ? 'None' : `₹${Math.round(labour.daily_wage * o.value)}`}</AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+        <AppText variant="caption">Saved to attendance, so payroll and the register update too. Works offline.</AppText>
+      </View>
+    </Sheet>
+  );
+}
+
+const shiftOn = (a: AttendanceRow) => Number(a.shift_count) > 0;
+
 const styles = StyleSheet.create({
   weekBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  row: { paddingVertical: 12, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  call: { paddingHorizontal: 12, minHeight: 32, borderRadius: 999, justifyContent: 'center' },
-  days: { flexDirection: 'row', gap: 5, alignItems: 'center' },
-  day: { flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  week: { minHeight: 44, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 16 },
+  kpi: { flexBasis: '46%', flexGrow: 1, marginHorizontal: 0, gap: 4 },
+  matrixHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 8 },
+  headCell: { height: 48, justifyContent: 'center', paddingHorizontal: 4, borderBottomWidth: 1 },
+  headTxt: { fontSize: 11, fontFamily: font.semibold },
+  bodyCell: { height: 56, justifyContent: 'center', paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
+  footCell: { height: 54, justifyContent: 'center', paddingHorizontal: 4 },
+  pill: { minWidth: 36, height: 30, paddingHorizontal: 6, borderRadius: 15, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  opt: { flex: 1, minHeight: 60, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
 });
