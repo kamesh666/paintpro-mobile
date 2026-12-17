@@ -25,6 +25,8 @@ import {
 } from '@/features/attendance/register';
 import { ListSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
+import { useRecordCheckin } from '@/data/repositories/checkinRepos';
+import { fmtDistance } from '@/features/sites/location';
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd');
 const fmtShifts = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -46,6 +48,7 @@ export default function AttendanceScreen() {
   const crew = useCrewDay(date);
   const yesterday = useAttendanceDay(iso(subDays(day, 1)));
   const save = useSaveAttendanceDay(date);
+  const recordCheckin = useRecordCheckin();
 
   const ledger = useSiteLedger();
   const ongoing = useMemo(() => (sites.data ?? []).filter((s) => s.status === 'Ongoing'), [sites.data]);
@@ -130,6 +133,11 @@ export default function AttendanceScreen() {
     try {
       const r = await save.mutateAsync(drafts);
       editing.current = false;
+      // Where it was marked from: in the background, so saving never waits on GPS.
+      recordCheckin(date, r.ops.flatMap((o) => (o.op === 'upsert' ? [o.row] : []))).then((res) => {
+        const away = res?.find((c) => c.status === 'away');
+        if (away) toast.info(`Marked ${fmtDistance(away.distance_m ?? 0)} from ${away.siteName}`, 'Saved. Your location is shared with the contractor.');
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       if (r.queuedWhileOffline) setOfflineSheet(totals);
       else setNotice(r.ops.length ? `Saved ${format(day, 'EEEE')}.` : 'Nothing changed.');

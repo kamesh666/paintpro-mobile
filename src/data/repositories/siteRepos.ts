@@ -79,7 +79,8 @@ export function useServerFeatures() {
       const cols = await db.from('site_photos').select('stage_category').limit(1);
       const store = await supabase.storage.from('site-photos').list(ws.orgId, { limit: 1 });
       const loc = await db.from('sites').select('latitude').limit(1);
-      return { photoColumns: !cols.error, storage: !store.error, siteLocation: !loc.error };
+      const chk = await db.from('attendance_checkins').select('id').limit(1);
+      return { photoColumns: !cols.error, storage: !store.error, siteLocation: !loc.error, checkins: !chk.error };
     },
   });
 }

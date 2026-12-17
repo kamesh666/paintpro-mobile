@@ -44,7 +44,7 @@ const config: ExpoConfig = {
     'expo-sqlite',
     ['expo-notifications', { color: '#0071E3' }],
     'expo-font',
-    ['expo-location', { locationWhenInUsePermission: 'PaintPro uses your location only when you tap "Use my current location" to save where a project site is.', isAndroidBackgroundLocationEnabled: false, isIosBackgroundLocationEnabled: false }],
+    ['expo-location', { locationWhenInUsePermission: 'PaintPro uses your location to save where a project site is, and to note where attendance is marked from. Only while you use the app.', isAndroidBackgroundLocationEnabled: false, isIosBackgroundLocationEnabled: false }],
     ['expo-image-picker', { cameraPermission: 'PaintPro uses the camera for site photos and expense receipts.', photosPermission: false, microphonePermission: false }],
     ['expo-splash-screen', { image: './assets/splash-icon.png', backgroundColor: '#142033', imageWidth: 160 }],
   ],

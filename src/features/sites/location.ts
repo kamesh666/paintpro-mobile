@@ -51,6 +51,8 @@ export async function resolveShortLink(url: string, fetcher: typeof fetch = fetc
 
 export const fmtCoords = (p: LatLng) => `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
 export const mapsLink = (p: LatLng) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+/** A route from where attendance was marked to the site, so both show on one map. */
+export const routeLink = (from: LatLng, to: LatLng) => `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}`;
 export const directionsLink = (p: LatLng) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
 
 export function siteLatLng(site: { latitude?: number | null; longitude?: number | null }): LatLng | null {

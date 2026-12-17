@@ -51,3 +51,18 @@ describe('notification alerts', () => {
     expect(stale.title).toBe('1 entry waiting to send');
   });
 });
+
+describe('attendance marked away from a site', () => {
+  it('raises one alert per away check-in by someone else, today and yesterday', () => {
+    const base = { now: new Date('2026-12-17T11:00:00'), sites: [{ id: 's1', site_name: 'Sridhar palldam', status: 'Ongoing', site_type: 'Contract' }],
+      attendance: [], budgetUsed: new Map(), seesMoney: false, thisWeek: null, lastWeek: null, sync: { pending: 0, failed: 0, lastSyncedAt: null } };
+    const c = (id: string, date: string, status: string, by = 'sup') => ({ id, org_id: 'o', site_id: 's1', date, marked_by: by, marked_by_name: 'Ravi', painters: 4,
+      latitude: 11.03, longitude: 76.95, accuracy_m: 12, distance_m: 1400, radius_m: 200, status, gps_note: null, marked_at: `${date}T03:12:00Z` });
+    const out = buildAlerts({ ...base, myId: 'me', checkins: [c('a', '2026-12-17', 'away'), c('b', '2026-12-17', 'ok'), c('c', '2026-12-17', 'away', 'me'), c('d', '2026-12-10', 'away')] })
+      .filter((a) => a.kind === 'location');
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ id: 'away-a', tone: 'bad', title: 'Ravi marked Sridhar palldam 1.4 km away' });
+    expect(out[0].body).toMatch(/^Today \d{1,2}:\d{2} [AP]M · 4 painters · GPS ±12 m\./);
+    expect(buildAlerts(base).some((a) => a.kind === 'location')).toBe(false);
+  });
+});

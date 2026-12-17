@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDays, format, startOfWeek } from 'date-fns';
 import Storage from '@/data/kvStore';
-import { useRole } from '@/auth/AuthProvider';
+import { useRole, useWorkspace } from '@/auth/AuthProvider';
+import { useCheckins } from '@/data/repositories/checkinRepos';
 import { useSync } from '@/data/SyncProvider';
 import { usePayWeek } from '@/features/pay/usePayWeek';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
@@ -19,7 +20,10 @@ export function useNow(everyMs = 60_000) {
 /** Everything the alerts need, in one place for the bell, the list and the phone reminders. */
 export function useAlertInput(now: Date) {
   const { can } = useRole();
+  const ws = useWorkspace();
   const sync = useSync();
+  const contractor = ws.role === 'Contractor';
+  const checkins = useCheckins();
   const money = useSitesWithMoney();
   const monday = startOfWeek(now, { weekStartsOn: 1 });
   const thisWeek = usePayWeek(iso(monday), iso(addDays(monday, 6)));
@@ -32,6 +36,7 @@ export function useAlertInput(now: Date) {
       now, sites: money.sites, attendance: money.attendance, budgetUsed, seesMoney: can('payroll.view'),
       thisWeek: thisWeek.overview ?? null, lastWeek: lastWeek.overview ?? null,
       sync: { pending: sync.pending, failed: sync.failed, lastSyncedAt: sync.lastSyncedAt },
+      checkins: contractor ? checkins.data : undefined, myId: ws.userId,
     },
   };
 }
@@ -59,7 +64,7 @@ export function useAlerts() {
   const alerts: AppAlert[] = useMemo(() => (ready ? buildAlerts(input) : []),
     // input is rebuilt every render; these are the values it is made of.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, now, input.sites, input.attendance, input.budgetUsed, input.seesMoney, input.thisWeek, input.lastWeek, input.sync.pending, input.sync.failed, input.sync.lastSyncedAt]);
+    [ready, now, input.sites, input.attendance, input.budgetUsed, input.seesMoney, input.thisWeek, input.lastWeek, input.sync.pending, input.sync.failed, input.sync.lastSyncedAt, input.checkins]);
   const [read, setRead] = useState<Set<string>>(readSeen);
   useEffect(() => { listeners.add(setRead); return () => { listeners.delete(setRead); }; }, []);
   const unread = alerts.filter((a) => !read.has(a.id));

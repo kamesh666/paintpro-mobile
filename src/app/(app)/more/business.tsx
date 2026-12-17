@@ -7,10 +7,15 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/AppText';
 import { Field } from '@/components/Field';
 import { Banner, ModalBar } from '@/components/Chrome';
-import { Card } from '@/components/Surfaces';
+import { Card, SectionTitle } from '@/components/Surfaces';
+import { FilterChips } from '@/components/Controls';
 import { DEFAULT_TERMS, GSTIN_RE, IFSC_RE, PAN_RE, type Business } from '@/features/business/business';
 import { useBusiness, useSaveBusiness } from '@/features/business/useBusiness';
 import { useToast } from '@/components/Toast';
+import { useServerFeatures } from '@/data/repositories/siteRepos';
+import { useRadius, useSetRadius } from '@/data/repositories/checkinRepos';
+import { RADIUS_CHOICES } from '@/features/attendance/checkins';
+import { fmtDistance } from '@/features/sites/location';
 
 /** Business details — the service provider's name, contact, GST, bank and quotation terms, printed on every PDF. */
 export default function BusinessScreen() {
@@ -115,11 +120,42 @@ function BusinessForm({ initial }: { initial: Business }) {
           <AppText variant="label" tone="acc" onPress={() => set({ terms: DEFAULT_TERMS })} accessibilityRole="button">Reset to standard terms</AppText>
         </>)}
 
+        <AwayDistance />
+
         <AppText variant="caption" style={{ paddingHorizontal: 20 }}>
           Name, owner, mobile, address, GSTIN, PAN, licence, tagline and services are shared with the web app. Email, website, state, bank, UPI and quotation terms are saved on this phone.
         </AppText>
         {error ? <AppText variant="caption" tone="bad" style={{ paddingHorizontal: 20 }}>{error}</AppText> : null}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+/** How far from the site pin attendance can be marked before the contractor is alerted. Saves straight away. */
+function AwayDistance() {
+  const toast = useToast();
+  const { online } = useSync();
+  const features = useServerFeatures();
+  const radius = useRadius();
+  const setRadius = useSetRadius();
+  if (features.data?.checkins !== true) return null;
+  const pick = (v: string) => {
+    const m = Number(v);
+    if (m === radius) return;
+    if (!online) return toast.error('Needs internet', 'Connect to change the distance.');
+    setRadius.mutate(m, {
+      onSuccess: () => toast.ok(`Away distance set to ${fmtDistance(m)}`, { body: 'Applies to attendance marked from now on.' }),
+      onError: (e) => toast.error('Couldn’t change it', (e as Error).message),
+    });
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <SectionTitle title="Attendance location" />
+      <AppText variant="caption" style={{ paddingHorizontal: 20 }}>
+        When attendance is saved, the phone notes where it was. Further than this from the site pin, you get an alert.
+      </AppText>
+      <FilterChips label="Away distance" value={String(radius)} onChange={pick}
+        options={RADIUS_CHOICES.map((m) => ({ value: String(m), label: fmtDistance(m) }))} />
+    </View>
   );
 }

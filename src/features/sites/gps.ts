@@ -17,7 +17,7 @@ export class GpsError extends Error {
 }
 
 /** One accurate reading. Asks for "while using the app" permission the first time. */
-export async function currentFix(): Promise<Fix> {
+export async function currentFix(timeoutMs = 30_000): Promise<Fix> {
   const Location = L();
   if (!Location) throw new GpsError('unavailable', 'Install the latest version of the app to use GPS.');
   const perm = await Location.requestForegroundPermissionsAsync();
@@ -26,9 +26,16 @@ export async function currentFix(): Promise<Fix> {
   }
   if (!(await Location.hasServicesEnabledAsync())) throw new GpsError('off', 'Turn on Location (GPS) on your phone and try again.');
   try {
-    const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
+    const p = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest }), timeoutMs);
     return { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy ?? null };
   } catch (e) {
     throw new GpsError('failed', (e as Error).message || 'Couldn’t get a GPS reading. Step outside and try again.');
   }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('GPS took too long. Step outside and try again.')), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
 }

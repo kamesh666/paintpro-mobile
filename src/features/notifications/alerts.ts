@@ -8,8 +8,10 @@ import { format } from 'date-fns';
 import type { Href } from 'expo-router';
 import type { WeeklyPayrollOverviewSummary } from '@shared/types/payroll';
 import type { AttendanceRow } from '@/features/attendance/register';
+import { awayCheckins, timeLabel, type CheckinRow } from '@/features/attendance/checkins';
+import { fmtDistance } from '@/features/sites/location';
 
-export type AlertKind = 'attendance' | 'summary' | 'pay' | 'arrears' | 'budget' | 'sync';
+export type AlertKind = 'attendance' | 'summary' | 'pay' | 'arrears' | 'budget' | 'sync' | 'location';
 export type AppAlert = {
   /** Stable per day/week/site, so "read" survives a refresh and a new day brings a new alert. */
   id: string;
@@ -30,6 +32,9 @@ export type AlertInput = {
   thisWeek: WeeklyPayrollOverviewSummary | null;
   lastWeek: WeeklyPayrollOverviewSummary | null;
   sync: { pending: number; failed: number; lastSyncedAt: number | null };
+  /** Where attendance was marked from (contractor only), and who's looking, so your own aren't flagged. */
+  checkins?: CheckinRow[];
+  myId?: string;
 };
 
 /** Attendance reminders start at 10 AM: before that, nobody expects it marked. */
@@ -73,6 +78,18 @@ export function buildAlerts(i: AlertInput): AppAlert[] {
   } else if (i.sync.pending > 0 && i.sync.lastSyncedAt && i.now.getTime() - i.sync.lastSyncedAt > 24 * 3600_000) {
     out.push({ id: `sync-stale-${date}`, kind: 'sync', tone: 'warn', title: `${plural(i.sync.pending, 'entry', 'entries')} waiting to send`,
       body: 'Not synced for over a day. Connect to the internet so the web and other phones see them.', href: '/more/settings' });
+  }
+
+  // Attendance marked away from the site (contractor): one alert each, today and yesterday.
+  if (i.checkins?.length) {
+    const yday = format(new Date(i.now.getTime() - 86_400_000), 'yyyy-MM-dd');
+    const name = new Map(i.sites.map((s) => [s.id, s.site_name]));
+    for (const c of awayCheckins(i.checkins, date, yday, i.myId ?? '')) {
+      out.push({ id: `away-${c.id}`, kind: 'location', tone: 'bad',
+        title: `${c.marked_by_name ?? 'Someone'} marked ${name.get(c.site_id) ?? 'a site'} ${fmtDistance(c.distance_m ?? 0)} away`,
+        body: `${c.date === date ? 'Today' : 'Yesterday'} ${timeLabel(c.marked_at)} · ${plural(c.painters, 'painter')}${c.accuracy_m != null ? ` · GPS ±${Math.round(c.accuracy_m)} m` : ''}. Tap to see both places on the map.`,
+        href: { pathname: '/more/checkins', params: { id: c.id } } });
+    }
   }
 
   // 1. Attendance not marked

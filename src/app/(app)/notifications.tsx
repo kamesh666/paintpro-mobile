@@ -11,7 +11,7 @@ import { PhoneReminders } from '@/features/notifications/PhoneReminders';
 import type { AlertKind } from '@/features/notifications/alerts';
 import { ListSkeleton } from '@/components/Skeleton';
 
-const ICON: Record<AlertKind, IconName> = { attendance: 'attendance', summary: 'today', pay: 'pay', arrears: 'pay', budget: 'sites', sync: 'refresh' };
+const ICON: Record<AlertKind, IconName> = { attendance: 'attendance', summary: 'today', pay: 'pay', arrears: 'pay', budget: 'sites', sync: 'refresh', location: 'pin' };
 
 /** Notifications — opened from the bell on Today. Opening it marks everything read. */
 export default function NotificationsScreen() {

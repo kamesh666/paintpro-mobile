@@ -19,6 +19,7 @@ import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useAlerts } from '@/features/notifications/useAlerts';
 import { TodayJobCard } from '@/features/today/TodayJobCard';
+import { AwayCard } from '@/features/today/AwayCard';
 import { font, gradient } from '@/theme/tokens';
 import { ListSkeleton, Skeleton } from '@/components/Skeleton';
 
@@ -122,6 +123,7 @@ export default function TodayScreen() {
         <AppText variant="label" style={{ flex: 1, color: off ? colors.chipWarnFg : colors.chipOkFg }}>{syncText}</AppText>
       </Pressable>
 
+      <AwayCard alerts={notes.alerts} />
       <TodayJobCard />
 
       {data.isError && !data.data ? (

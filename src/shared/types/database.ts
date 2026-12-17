@@ -14,6 +14,66 @@ export type Database = {
   }
   public: {
     Tables: {
+      attendance_checkins: {
+        Row: {
+          accuracy_m: number | null
+          created_at: string
+          date: string
+          distance_m: number | null
+          gps_note: string | null
+          id: string
+          latitude: number | null
+          longitude: number | null
+          marked_at: string
+          marked_by: string
+          marked_by_name: string | null
+          org_id: string
+          painters: number
+          radius_m: number | null
+          site_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          accuracy_m?: number | null
+          created_at?: string
+          date: string
+          distance_m?: number | null
+          gps_note?: string | null
+          id: string
+          latitude?: number | null
+          longitude?: number | null
+          marked_at?: string
+          marked_by: string
+          marked_by_name?: string | null
+          org_id: string
+          painters?: number
+          radius_m?: number | null
+          site_id: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          accuracy_m?: number | null
+          created_at?: string
+          date?: string
+          distance_m?: number | null
+          gps_note?: string | null
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          marked_at?: string
+          marked_by?: string
+          marked_by_name?: string | null
+          org_id?: string
+          painters?: number
+          radius_m?: number | null
+          site_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       advances: {
         Row: {
           amount: number
@@ -996,6 +1056,7 @@ export type Database = {
       organizations: {
         Row: {
           address: string | null
+          attendance_radius_m: number
           created_at: string
           currency: string
           id: string
@@ -1007,6 +1068,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          attendance_radius_m?: number
           created_at?: string
           currency?: string
           id: string
@@ -1018,6 +1080,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          attendance_radius_m?: number
           created_at?: string
           currency?: string
           id?: string
