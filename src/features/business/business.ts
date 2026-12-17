@@ -2,11 +2,11 @@
  * The service provider's details, printed on every PDF (quotation, invoice, salary slip,
  * bank sheet, reports) and the visualiser card.
  *
- * Where each field lives:
- * - In the database (profiles / organizations), shared with the web: business name, owner name,
- *   mobile, address, GSTIN, PAN, tagline, services, licence, logo.
- * - On this phone (no column for them yet): business email, alternate mobile, website, state,
- *   bank account, UPI, SAC code, quote validity and terms.
+ * Where each field lives: all of it on the owner's profile in the database (business name, owner,
+ * mobile, address, GSTIN, PAN, tagline, services, licence, logo, email, alternate mobile,
+ * website, state, bank, UPI, SAC, quote validity and terms), with organizations for name,
+ * mobile and address. A copy of the newer fields stays on the phone: it fills in until the
+ * database has them (older app versions kept them only there) and works offline.
  */
 import { light } from '@/theme/tokens';
 
@@ -36,7 +36,7 @@ export type Business = {
   terms: string;
 };
 
-/** The phone-only part. */
+/** The part the app used to keep only on the phone (now also in the database). */
 export type BusinessExtras = Pick<Business, 'email' | 'altPhone' | 'website' | 'state' | 'bank' | 'upi' | 'sac' | 'validityDays' | 'terms'>;
 
 export const DEFAULT_TERMS = [
@@ -58,14 +58,32 @@ type ProfileLike = {
   business_name?: string | null; full_name?: string | null; phone_number?: string | null; address?: string | null;
   gstin?: string | null; gst_number?: string | null; pan_number?: string | null; contractor_license?: string | null;
   tagline?: string | null; trade_specialization?: string | null; logo_url?: string | null;
+  business_email?: string | null; alt_phone_number?: string | null; website?: string | null; state?: string | null;
+  bank_account_holder?: string | null; bank_name?: string | null; bank_branch?: string | null; bank_account_number?: string | null;
+  bank_ifsc?: string | null; upi_id?: string | null; sac_code?: string | null; quote_validity_days?: number | null; quote_terms?: string | null;
 } | null | undefined;
 type OrgLike = { name?: string | null; phone_number?: string | null; address?: string | null } | null | undefined;
 
 const t = (...v: (string | null | undefined)[]) => (v.find((x) => x && x.trim()) ?? '').trim();
 
-/** Database fields first (shared with the web), then what's kept on this phone. The login email fills in a missing business email. */
+/** Database fields first, then the phone's copy, then defaults. The login email fills in a missing business email. */
 export function mergeBusiness(profile: ProfileLike, org: OrgLike, extras: Partial<BusinessExtras>, loginEmail: string, fallbackName: string): Business {
-  const x = { ...DEFAULT_EXTRAS, ...extras, bank: { ...DEFAULT_EXTRAS.bank, ...(extras.bank ?? {}) } };
+  const p = profile ?? {};
+  const xb: Partial<Bank> = extras.bank ?? {};
+  const x: BusinessExtras = {
+    email: t(p.business_email, extras.email),
+    altPhone: t(p.alt_phone_number, extras.altPhone),
+    website: t(p.website, extras.website),
+    state: t(p.state, extras.state),
+    bank: {
+      holder: t(p.bank_account_holder, xb.holder), bank: t(p.bank_name, xb.bank), branch: t(p.bank_branch, xb.branch),
+      account: t(p.bank_account_number, xb.account), ifsc: t(p.bank_ifsc, xb.ifsc).toUpperCase(),
+    },
+    upi: t(p.upi_id, extras.upi),
+    sac: t(p.sac_code, extras.sac, DEFAULT_EXTRAS.sac),
+    validityDays: p.quote_validity_days ?? extras.validityDays ?? DEFAULT_EXTRAS.validityDays,
+    terms: t(p.quote_terms, extras.terms, DEFAULT_EXTRAS.terms),
+  };
   return {
     name: t(profile?.business_name, org?.name, fallbackName),
     owner: t(profile?.full_name),
@@ -182,4 +200,33 @@ export type BusinessInput = string | (Partial<Business> & { name: string });
 export function asBusiness(x: BusinessInput): Business {
   const base = mergeBusiness(null, null, {}, '', typeof x === 'string' ? x : x.name);
   return typeof x === 'string' ? base : { ...base, ...x, bank: { ...base.bank, ...(x.bank ?? {}) } };
+}
+
+/** The profile columns for the fields the app used to keep only on the phone. */
+export function extrasColumns(b: BusinessExtras) {
+  const nul = (s: string) => s.trim() || null;
+  return {
+    business_email: nul(b.email), alt_phone_number: nul(b.altPhone), website: nul(b.website), state: nul(b.state),
+    bank_account_holder: nul(b.bank.holder), bank_name: nul(b.bank.bank), bank_branch: nul(b.bank.branch),
+    bank_account_number: nul(b.bank.account), bank_ifsc: nul(b.bank.ifsc.toUpperCase()), upi_id: nul(b.upi),
+    sac_code: nul(b.sac), quote_validity_days: b.validityDays, quote_terms: nul(b.terms),
+  };
+}
+
+/** True when the database has the columns (the profile row comes back with them). */
+export const hasExtrasColumns = (profile: object | null | undefined) => !!profile && 'quote_terms' in profile;
+
+/** Phone-only values the database is still missing: what to copy up once. */
+export function extrasToUpload(profile: ProfileLike, phone: Partial<BusinessExtras>): Partial<ReturnType<typeof extrasColumns>> | null {
+  if (!profile) return null;
+  const full = extrasColumns({ ...DEFAULT_EXTRAS, ...phone, bank: { ...DEFAULT_EXTRAS.bank, ...(phone.bank ?? {}) } });
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(full)) {
+    const have = (profile as Record<string, unknown>)[k];
+    const empty = have == null || have === '';
+    // Defaults aren't worth copying; the app supplies them anyway.
+    const isDefault = (k === 'sac_code' && v === DEFAULT_EXTRAS.sac) || (k === 'quote_validity_days' && v === DEFAULT_EXTRAS.validityDays) || (k === 'quote_terms' && v === DEFAULT_EXTRAS.terms);
+    if (empty && v != null && v !== '' && !isDefault) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
 }

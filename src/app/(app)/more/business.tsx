@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
-import { useRole } from '@/auth/AuthProvider';
+import { useRole, useWorkspace } from '@/auth/AuthProvider';
 import { useSync } from '@/data/SyncProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/AppText';
@@ -9,7 +9,7 @@ import { Field } from '@/components/Field';
 import { Banner, ModalBar } from '@/components/Chrome';
 import { Card, SectionTitle } from '@/components/Surfaces';
 import { FilterChips } from '@/components/Controls';
-import { DEFAULT_TERMS, GSTIN_RE, IFSC_RE, PAN_RE, type Business } from '@/features/business/business';
+import { DEFAULT_TERMS, GSTIN_RE, IFSC_RE, PAN_RE, hasExtrasColumns, type Business } from '@/features/business/business';
 import { useBusiness, useSaveBusiness } from '@/features/business/useBusiness';
 import { useToast } from '@/components/Toast';
 import { useServerFeatures } from '@/data/repositories/siteRepos';
@@ -30,6 +30,7 @@ function BusinessForm({ initial }: { initial: Business }) {
   const { colors } = useTheme();
   const { online } = useSync();
   const save = useSaveBusiness();
+  const inDb = hasExtrasColumns(useWorkspace().profile);
   const [b, setB] = useState<Business>(initial);
   const [validity, setValidity] = useState(String(initial.validityDays));
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +124,9 @@ function BusinessForm({ initial }: { initial: Business }) {
         <AwayDistance />
 
         <AppText variant="caption" style={{ paddingHorizontal: 20 }}>
-          Name, owner, mobile, address, GSTIN, PAN, licence, tagline and services are shared with the web app. Email, website, state, bank, UPI and quotation terms are saved on this phone.
+          {inDb
+            ? 'All of these are saved to your account in the database, so they stay if you change or lose your phone.'
+            : 'Name, owner, mobile, address, GSTIN, PAN, licence, tagline and services are shared with the web app. Email, website, state, bank, UPI and quotation terms are saved on this phone.'}
         </AppText>
         {error ? <AppText variant="caption" tone="bad" style={{ paddingHorizontal: 20 }}>{error}</AppText> : null}
       </ScrollView>

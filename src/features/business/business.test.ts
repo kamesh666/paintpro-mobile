@@ -1,5 +1,5 @@
 import { calculateMeasurementTotals, newCategory, quotationHtml } from '@/features/sites/estimate';
-import { GSTIN_RE, amountInWords, businessHeaderHtml, mergeBusiness, missingDetails, paymentDetailsHtml } from './business';
+import { GSTIN_RE, amountInWords, businessHeaderHtml, extrasColumns, extrasToUpload, hasExtrasColumns, mergeBusiness, missingDetails, paymentDetailsHtml } from './business';
 
 describe('business details', () => {
   it('prefers database fields, keeps phone-only extras, and falls back to the login email', () => {
@@ -53,5 +53,33 @@ describe('quotation PDF', () => {
       'Rupees Twenty Seven Thousand One Hundred Forty Only', 'srimaha@okaxis', 'Advance of 40%', 'Authorised signatory']) {
       expect(html).toContain(part);
     }
+  });
+});
+
+describe('business details in the database', () => {
+  const db = {
+    business_name: 'Sri Maha', business_email: 'office@srimaha.in', alt_phone_number: '98400 00002', website: 'srimaha.in', state: 'Tamil Nadu',
+    bank_account_holder: 'Sri Maha Painting', bank_name: 'SBI', bank_branch: 'Palladam', bank_account_number: '123456789', bank_ifsc: 'sbin0001234',
+    upi_id: 'srimaha@sbi', sac_code: '995473', quote_validity_days: 15, quote_terms: 'Term A\nTerm B',
+  };
+  it('reads them from the profile before the phone copy', () => {
+    const b = mergeBusiness(db, null, { email: 'old@x.in', upi: 'old@upi', validityDays: 45 }, 'login@x.in', '');
+    expect(b).toMatchObject({ email: 'office@srimaha.in', altPhone: '98400 00002', website: 'srimaha.in', state: 'Tamil Nadu', upi: 'srimaha@sbi', validityDays: 15, terms: 'Term A\nTerm B' });
+    expect(b.bank).toEqual({ holder: 'Sri Maha Painting', bank: 'SBI', branch: 'Palladam', account: '123456789', ifsc: 'SBIN0001234' });
+  });
+  it('falls back to the phone copy, then defaults', () => {
+    const b = mergeBusiness({ business_name: 'X' }, null, { upi: 'x@upi', bank: { holder: 'X', bank: '', account: '1', ifsc: '', branch: '' } }, 'login@x.in', '');
+    expect(b).toMatchObject({ upi: 'x@upi', email: 'login@x.in', sac: '995473', validityDays: 30 });
+    expect(b.bank.account).toBe('1');
+  });
+  it('round-trips through the columns', () => {
+    const b = mergeBusiness(db, null, {}, '', '');
+    expect(mergeBusiness({ business_name: 'Sri Maha', ...extrasColumns(b) }, null, {}, '', '')).toEqual(b);
+  });
+  it('copies up only phone values the database lacks, not defaults', () => {
+    expect(extrasToUpload({ upi_id: 'db@upi', quote_terms: null }, { upi: 'phone@upi', website: 'w.in', sac: '995473', validityDays: 30 })).toEqual({ website: 'w.in' });
+    expect(extrasToUpload(db, { upi: 'phone@upi' })).toBeNull();
+    expect(hasExtrasColumns({ quote_terms: null })).toBe(true);
+    expect(hasExtrasColumns({ business_name: 'x' })).toBe(false);
   });
 });
