@@ -8,7 +8,8 @@ import { buildOrgCode, orgIdFor, resolveWorkspace, type Workspace } from './work
 import { can as roleCan, type Capability } from './permissions';
 import type { BusinessSetupFull } from '@/features/auth/signup';
 
-type Status = 'loading' | 'signedOut' | 'needsSetup' | 'ready';
+/** needsMfa: signed in, waiting for the authenticator code. setPassword: signed in with an emailed reset code. */
+type Status = 'loading' | 'signedOut' | 'needsMfa' | 'needsSetup' | 'setPassword' | 'ready';
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -23,6 +24,13 @@ type AuthValue = {
   joinTeam: (email: string, password: string) => Promise<Result>;
   createBusiness: (setup: BusinessSetup) => Promise<Result>;
   resetPassword: (email: string) => Promise<Result>;
+  /** Email a 6-digit sign-in code (existing accounts only). */
+  sendEmailCode: (email: string) => Promise<Result>;
+  /** Sign in with the emailed code; `reset` asks for a new password next. */
+  verifyEmailCode: (email: string, code: string, reset: boolean) => Promise<Result>;
+  /** The 6-digit code from the authenticator app, after signing in. */
+  verifyMfa: (code: string) => Promise<Result>;
+  setNewPassword: (password: string | null) => Promise<Result>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   can: (c: Capability) => boolean;
@@ -30,6 +38,7 @@ type AuthValue = {
 
 const AuthContext = createContext<AuthValue | null>(null);
 const CACHE_KEY = 'paintpro.workspace';
+const RESET_KEY = 'paintpro.mustSetPassword';
 
 const fail = (error: unknown): Result => ({
   ok: false,
@@ -77,10 +86,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus('signedOut');
       return;
     }
+    // Two-step verification on: nothing opens until the authenticator code is in.
+    const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel().catch(() => null);
+    if (aal?.data && aal.data.nextLevel === 'aal2' && aal.data.currentLevel !== 'aal2') {
+      setWorkspace(null);
+      setStatus('needsMfa');
+      return;
+    }
+    const mustSetPassword = (await Storage.getItem(RESET_KEY).catch(() => null)) === s.user.id;
     try {
       const ws = await loadWorkspace(s);
       setWorkspace(ws);
-      setStatus(ws ? 'ready' : 'needsSetup');
+      setStatus(ws ? (mustSetPassword ? 'setPassword' : 'ready') : 'needsSetup');
       if (ws) await Storage.setItem(CACHE_KEY, JSON.stringify(ws));
     } catch {
       // Offline at launch: fall back to the last workspace for this user.
@@ -104,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       // Defer: awaiting Supabase calls inside this callback can deadlock supabase-js.
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') setTimeout(() => resolve(s), 0);
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED' || event === 'MFA_CHALLENGE_VERIFIED') setTimeout(() => resolve(s), 0);
     });
     return () => data.subscription.unsubscribe();
   }, [resolve]);
@@ -204,7 +221,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return error ? fail(error) : { ok: true };
     },
 
+    sendEmailCode: async (email) => {
+      const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } });
+      if (!error) return { ok: true };
+      // Supabase answers this way for an email with no account, when sign-ups via code are off.
+      if (/signups? not allowed|user not found/i.test(error.message)) return fail('No PaintPro account uses this email. Check it, or set up your business.');
+      return fail(error);
+    },
+
+    verifyEmailCode: async (email, code, reset) => {
+      const clean = email.trim().toLowerCase();
+      if (reset) await Storage.setItem(RESET_KEY, 'pending').catch(() => {});
+      const { data, error } = await supabase.auth.verifyOtp({ email: clean, token: code.trim(), type: 'email' });
+      if (error || !data.user) {
+        await Storage.removeItem(RESET_KEY).catch(() => {});
+        return fail(/expired|invalid/i.test(error?.message ?? '') ? 'That code is wrong or has expired. Send a new one.' : error ?? 'Couldn’t sign in.');
+      }
+      if (reset) await Storage.setItem(RESET_KEY, data.user.id).catch(() => {});
+      else await Storage.removeItem(RESET_KEY).catch(() => {});
+      if (data.session) await resolve(data.session);
+      return { ok: true };
+    },
+
+    verifyMfa: async (code) => {
+      const factors = await supabase.auth.mfa.listFactors();
+      if (factors.error) return fail(factors.error);
+      const totp = factors.data.totp[0];
+      if (!totp) return fail('No authenticator is set up on this account.');
+      const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: totp.id, code: code.trim() });
+      if (error) return fail(/invalid|expired/i.test(error.message) ? 'That code didn’t match. Use the newest code in your authenticator app.' : error);
+      await resolve((await supabase.auth.getSession()).data.session);
+      return { ok: true };
+    },
+
+    setNewPassword: async (password) => {
+      if (password != null) {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) return fail(error);
+      }
+      await Storage.removeItem(RESET_KEY).catch(() => {});
+      await resolve((await supabase.auth.getSession()).data.session);
+      return { ok: true };
+    },
+
     signOut: async () => {
+      await Storage.removeItem(RESET_KEY).catch(() => {});
       await supabase.auth.signOut().catch(() => {});
       await Storage.removeItem(CACHE_KEY).catch(() => {});
       await clearLocalData().catch(() => {});
