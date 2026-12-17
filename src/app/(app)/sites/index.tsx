@@ -12,6 +12,7 @@ import { Ring } from '@/components/Ring';
 import { Card, Chip, EmptyState } from '@/components/Surfaces';
 import { barTone } from '@/features/sites/logic';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
+import { ListSkeleton } from '@/components/Skeleton';
 
 type Filter = 'Ongoing' | 'On Hold' | 'Completed' | 'all';
 
@@ -49,7 +50,7 @@ export default function ProjectsScreen() {
         { value: 'Completed', label: `Completed ${count('Completed')}` },
         { value: 'all', label: 'All' },
       ]} />
-      {data.isPending && data.sites.length === 0 ? <EmptyState title="Loading projects…" />
+      {data.isPending && data.sites.length === 0 ? <ListSkeleton rows={6} label="Loading projects" />
         : data.isError ? <EmptyState title="Couldn't load projects" body="Connect once to load them; after that they open offline." />
         : rows.length === 0 ? <EmptyState title={q ? 'No projects match.' : filter === 'all' ? 'No projects yet' : `No ${filter === 'On Hold' ? 'paused' : filter.toLowerCase()} projects`}
             body={!q && filter !== 'Completed' && can('sites.manage') ? 'Tap + to add a project.' : undefined} />

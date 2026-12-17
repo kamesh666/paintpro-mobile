@@ -17,6 +17,7 @@ import { activePainters, type LabourRow } from '@/features/attendance/register';
 import {
   activeLabourIds, buildGrid, copyWeekOps, setCellOps, siteColours, siteLetters, totalsBySite, weekDates,
 } from './logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const SHIFTS = [0.5, 1, 1.5, 2] as const;
 const shiftLabel = (n: number) => (n === 0.5 ? '½' : n === 1.5 ? '1½' : String(n));
@@ -105,7 +106,7 @@ export function CrewPlanScreen({ withBack }: { withBack?: boolean }) {
         </ScrollView>
       ) : null}
 
-      {labours.isPending || crew.isPending ? <EmptyState title="Loading plan…" />
+      {labours.isPending || crew.isPending ? <ListSkeleton rows={6} label="Loading plan" />
         : painters.length === 0 ? <EmptyState title="No painters yet" />
         : (
           <ScrollView style={{ flex: 1, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line }}>

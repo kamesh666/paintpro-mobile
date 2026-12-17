@@ -13,6 +13,7 @@ import { Banner, ModalBar } from '@/components/Chrome';
 import { FilterChips } from '@/components/Controls';
 import { EmptyState } from '@/components/Surfaces';
 import type { SiteRow } from '@/features/sites/logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const money = (s: string) => Number(s.replace(/[,₹\s]/g, ''));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,7 +25,7 @@ export default function EditSiteScreen() {
   const sites = useSites();
   const site = sites.data?.find((s) => s.id === id);
   if (!can('sites.manage')) return <Redirect href="/sites" />;
-  if (!site) return <View style={{ flex: 1 }}><ModalBar title="Edit project" onCancel={() => router.back()} /><EmptyState title={sites.isPending ? 'Loading…' : 'Project not found'} /></View>;
+  if (!site) return <View style={{ flex: 1 }}><ModalBar title="Edit project" onCancel={() => router.back()} />{sites.isPending ? <View style={{ paddingTop: 12 }}><ListSkeleton rows={6} /></View> : <EmptyState title="Project not found" />}</View>;
   return <EditForm site={site} />;
 }
 

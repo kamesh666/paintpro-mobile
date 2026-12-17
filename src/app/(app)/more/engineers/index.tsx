@@ -12,6 +12,7 @@ import { Avatar, EmptyState, FigureGrid, ListGroup, ListRow } from '@/components
 import { portfolio, type EngineerRow } from '@/features/engineers/logic';
 import { EngineerSheet } from '@/features/engineers/EngineerSheet';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
+import { ListSkeleton } from '@/components/Skeleton';
 
 /** Engineers & builders — the "Engineers and builders" artboard (contractor only). */
 export default function EngineersScreen() {
@@ -42,7 +43,7 @@ export default function EngineersScreen() {
         <FilterChips label="Filter" value={filter} onChange={setFilter} options={[
           { value: 'all', label: `All ${all.length}` }, { value: 'Engineer', label: `Engineers ${count('Engineer')}` }, { value: 'Builder', label: `Builders ${count('Builder')}` },
         ]} />
-        {q.isPending ? <EmptyState title="Loading…" /> : rows.length === 0 ? <EmptyState title="No one yet" body="Tap + to add an engineer or builder." /> : (
+        {q.isPending ? <ListSkeleton /> : rows.length === 0 ? <EmptyState title="No one yet" body="Tap + to add an engineer or builder." /> : (
           <ListGroup>
             {rows.map((e) => {
               const p = stats.get(e.id)!;

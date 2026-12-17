@@ -19,6 +19,7 @@ import { SHIFT_OPTIONS, buildDrafts, diffForSave, setShift, setSite, type Attend
 import { useSitesWithMoney } from '../useSiteData';
 import { shiftMatrix, shiftText, workReport } from '../shiftMatrix';
 import { barTone, type SiteRow } from '../logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const NAME_W = 132;
 const DAY_W = 50;
@@ -55,7 +56,7 @@ export function CrewTab({ site }: { site: SiteRow }) {
   const shareReport = () => Share.share({ message: workReport(site.site_name, range, m, dayLabels, seesMoney) })
     .catch((e) => Alert.alert("Couldn't share", (e as Error).message));
 
-  if (data.isPending || labours.isPending) return <EmptyState title="Loading…" />;
+  if (data.isPending || labours.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
 
   const kpi = (label: string, tone: string, big: string, sub: string, bar?: number) => (
     <Card padded style={styles.kpi}>

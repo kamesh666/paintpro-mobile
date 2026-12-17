@@ -13,6 +13,7 @@ import { Field } from '@/components/Field';
 import { OptionRow } from '@/components/Controls';
 import { Sheet } from '@/components/Sheet';
 import { Card, Chip, EmptyState, type ChipTone } from '@/components/Surfaces';
+import { ListSkeleton } from '@/components/Skeleton';
 
 type View_ = 'checks' | 'snags';
 const checkTone: Record<CheckStatus, ChipTone> = { Waiting: 'warn', Approved: 'ok', 'Sent back': 'bad' };
@@ -51,7 +52,7 @@ export default function QualityScreen() {
 
       {view === 'checks' ? (
         checks.length === 0 ? (
-          <EmptyState title={ledger.isPending ? 'Loading stages…' : 'Nothing to approve'} body={ledger.isPending ? undefined : 'Stages marked complete on a project show up here for your OK.'} />
+          ledger.isPending ? <ListSkeleton rows={3} label="Loading stages" /> : <EmptyState title="Nothing to approve" body="Stages marked complete on a project show up here for your OK." />
         ) : checks.map(({ stage, status }) => {
           const when = stage.completion_date ?? stage.updated_at;
           return (

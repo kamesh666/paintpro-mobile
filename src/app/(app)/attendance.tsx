@@ -23,6 +23,7 @@ import {
   activePainters, buildDrafts, calcWage, copyInto, isDirty, setCustomWage, setDefaultPlace, setNotes, setShift, setSite, setStage, summary,
   type Drafts, type LabourRow, type Shift, type Target,
 } from '@/features/attendance/register';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd');
 const fmtShifts = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -202,7 +203,7 @@ export default function AttendanceScreen() {
       {notice ? <View style={{ paddingBottom: 8 }}><Banner>{notice}</Banner></View> : null}
 
       {loading && !labours.data ? (
-        <EmptyState title="Loading painters…" />
+        <ListSkeleton rows={7} label="Loading painters" />
       ) : loadError && !labours.data ? (
         <EmptyState title="Couldn't load painters" body="You're offline and nothing is saved on this phone yet. Connect once to load the list." />
       ) : painters.length === 0 ? (

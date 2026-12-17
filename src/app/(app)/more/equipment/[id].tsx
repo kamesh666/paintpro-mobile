@@ -18,6 +18,7 @@ import { NavBar, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
 import { activePainters } from '@/features/attendance/register';
 import { equipmentChip, equipmentHistory, openTransferFor, whereLine } from '@/features/equipment/logic';
+import { ScreenSkeleton } from '@/components/Skeleton';
 
 const SHORT_CONDITIONS = ['Good', 'Fair', 'Needs Repair', 'Damaged / Missing Parts'] as const;
 const label = (c: string) => ({ 'Needs Repair': 'Worn', 'Damaged / Missing Parts': 'Damaged' } as Record<string, string>)[c] ?? c;
@@ -43,7 +44,7 @@ export default function EquipmentDetail() {
   const open = item && q.data ? openTransferFor(q.data.transfers, item.id) : null;
   const history = useMemo(() => (item && q.data ? equipmentHistory(item.id, q.data.transfers, q.data.checks) : []), [item, q.data]);
 
-  if (!item) return <Screen><NavBar transparent /><EmptyState title={q.isPending ? 'Loading…' : 'Not found'} /></Screen>;
+  if (!item) return <Screen><NavBar transparent />{q.isPending ? <ScreenSkeleton /> : <EmptyState title="Not found" />}</Screen>;
   const chip = equipmentChip(item);
   const done = (r: { offline: boolean }, what: string) => Alert.alert(what, r.offline ? 'Saved on this phone; uploads when you’re online.' : 'Saved.');
 

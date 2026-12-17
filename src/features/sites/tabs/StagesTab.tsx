@@ -16,6 +16,7 @@ import { Screen } from '@/components/Chrome';
 import { EmptyState, FigureGrid, ListGroup } from '@/components/Surfaces';
 import { stageView, type SiteRow, type StageRow } from '../logic';
 import { useSitesWithMoney } from '../useSiteData';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const STATUSES = [
   { value: 'Pending', label: 'Not started' },
@@ -37,7 +38,7 @@ export function StagesTab({ site }: { site: SiteRow }) {
     ? calculateStageBurnDownMetrics(toWeb<SiteStage>(stages), toWeb<Attendance>(data.attendance.filter((a) => a.site_id === site.id)))
     : null, [stages, data.attendance, site.id]);
 
-  if (ledger.isPending) return <EmptyState title="Loading…" />;
+  if (ledger.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
   if (!summary) {
     return (
       <Screen contentContainerStyle={{ paddingTop: 12 }}>

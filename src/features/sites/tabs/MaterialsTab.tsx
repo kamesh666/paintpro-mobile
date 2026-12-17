@@ -15,6 +15,7 @@ import { Fab, FilterChips, OptionRow } from '@/components/Controls';
 import { Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, ListRow } from '@/components/Surfaces';
 import { BILLING, MATERIAL_CATEGORIES, MATERIAL_UNITS, materialStatus, materialSummary, type MaterialRow, type SiteRow } from '../logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export function MaterialsTab({ site }: { site: SiteRow }) {
   const { colors } = useTheme();
@@ -64,7 +65,7 @@ export function MaterialsTab({ site }: { site: SiteRow }) {
           </View>
           {all.length ? <Button title="Share" variant="ghost" compact onPress={share} accessibilityHint="Share the list, e.g. on WhatsApp" /> : null}
         </View>
-        {ledger.isPending ? <EmptyState title="Loading…" /> : rows.length === 0 ? <EmptyState title="No materials yet" body="Tap + to add what was sent to site." /> : (
+        {ledger.isPending ? <ListSkeleton /> : rows.length === 0 ? <EmptyState title="No materials yet" body="Tap + to add what was sent to site." /> : (
           <ListGroup>
             {rows.map((m) => {
               const st = materialStatus(m);

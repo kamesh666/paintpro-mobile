@@ -15,13 +15,14 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-export function SearchField({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+export function SearchField({ value, onChange, placeholder, autoFocus, onSubmit }: { value: string; onChange: (v: string) => void; placeholder: string; autoFocus?: boolean; onSubmit?: () => void }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.search, { backgroundColor: colors.wash2 }]}>
       <Icon name="search" size={18} color={colors.ink3} strokeWidth={2} />
       <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.ink3}
         accessibilityLabel={placeholder} autoCorrect={false} clearButtonMode="while-editing" maxFontSizeMultiplier={1.3}
+        autoFocus={autoFocus} returnKeyType="search" onSubmitEditing={onSubmit}
         style={{ flex: 1, color: colors.ink, fontFamily: font.regular, fontSize: 16, minHeight: 40 }} />
     </View>
   );

@@ -18,6 +18,7 @@ import { Card, Chip, EmptyState, ListGroup, ListRow, SectionTitle } from '@/comp
 import { billingTotals, billingWeeks, invoiceHtml, isAdvance, noteText, paymentNote, receiptHtml } from '../billing';
 import type { ClientPaymentRow, SiteRow } from '../logic';
 import { useSitesWithMoney } from '../useSiteData';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const MODES = ['Cash', 'GPay', 'PhonePe'] as const;
 
@@ -70,7 +71,7 @@ export function BillingTab({ site }: { site: SiteRow }) {
       `INV-${site.site_name.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}-${format(new Date(), 'yyMMdd')}`),
     `Invoice · ${site.site_name}`).catch((e) => Alert.alert("Couldn't make the invoice", (e as Error).message));
 
-  if (ledger.isPending) return <EmptyState title="Loading…" />;
+  if (ledger.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
 
   return (
     <View style={{ flex: 1 }}>

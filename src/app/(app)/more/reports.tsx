@@ -21,6 +21,7 @@ import {
   REPORTS, casualWork, materialOverrun, painterBalances, painterWeekly, paymentModes, reportCsv, reportHtml, siteProfit, wagesByMonth,
   type ReportData, type ReportId, type ReportSpec,
 } from '@/features/reports/logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const rs = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const short = (n: number) => (n >= 100000 ? `${(n / 100000).toFixed(1)}L` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
@@ -77,7 +78,7 @@ export default function Reports() {
         <Segmented label="Financial year" value={String(fy)} onChange={(v) => setFy(Number(v))}
           options={[thisFy - 1, thisFy].map((y) => ({ value: String(y), label: `FY ${y}-${String(y + 1).slice(2)}` }))} />
 
-        {!data ? (today.isError || ledger.isError ? <Banner>Couldn't load. Pull down to try again.</Banner> : <EmptyState title="Loading…" />) : (
+        {!data ? (today.isError || ledger.isError ? <Banner>Couldn't load. Pull down to try again.</Banner> : <ListSkeleton figures={2} />) : (
           <>
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>

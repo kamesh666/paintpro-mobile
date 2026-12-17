@@ -15,6 +15,7 @@ import { Icon } from '@/components/Icon';
 import { Banner, NavBar, Screen } from '@/components/Chrome';
 import { Avatar, Card, Chip, EmptyState, FigureGrid, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
 import { isActivePainter, maskAccount, painterLedger, phoneLinks, shiftsInMonth } from '@/features/painters/logic';
+import { ScreenSkeleton, Skeleton } from '@/components/Skeleton';
 
 /** Painter — the "Painter" artboard. Money and bank details are contractor-only. */
 export default function PainterDetailScreen() {
@@ -37,7 +38,7 @@ export default function PainterDetailScreen() {
     return (
       <Screen>
         <NavBar transparent />
-        <EmptyState title={data.isPending ? 'Loading…' : 'Painter not found'} />
+        {data.isPending ? <ScreenSkeleton /> : <EmptyState title="Painter not found" />}
       </Screen>
     );
   }
@@ -111,7 +112,7 @@ export default function PainterDetailScreen() {
         <View style={{ gap: 8 }}>
           <SectionTitle title="Bank details · only you can see" />
           <Card padded style={{ paddingVertical: 4 }}>
-            {bank.isPending ? <AppText variant="caption" style={{ paddingVertical: 8 }}>Loading…</AppText>
+            {bank.isPending ? <View style={{ paddingVertical: 10, gap: 8 }}><Skeleton width="60%" /><Skeleton width="40%" height={11} /></View>
               : !bank.data ? <AppText variant="caption" style={{ paddingVertical: 8 }}>No bank details yet. Add them in the web app.</AppText>
               : [['Account', `${bank.data.bank_name ? bank.data.bank_name + ' ' : ''}${maskAccount(bank.data.account_number)}`],
                  ['IFSC', bank.data.ifsc || '—'], ['UPI', bank.data.upi_id || '—']].map(([k, v], i) => (

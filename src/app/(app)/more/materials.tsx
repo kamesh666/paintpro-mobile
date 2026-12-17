@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { RefreshControl, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { format, parseISO } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
@@ -12,6 +12,7 @@ import { Sheet } from '@/components/Sheet';
 import { Card, Chip, EmptyState, FigureGrid, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { itemTotals, levelChip, siteMaterialLines, type ItemTotal } from '@/features/materials/logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 type View_ = 'sites' | 'items';
 type Scope = 'Ongoing' | 'all';
@@ -22,9 +23,10 @@ const qtyText = (q: number) => q.toLocaleString('en-IN', { maximumFractionDigits
 export default function MaterialsScreen() {
   const { can } = useRole();
   const data = useSitesWithMoney();
-  const [view, setView] = useState<View_>('sites');
-  const [scope, setScope] = useState<Scope>('Ongoing');
-  const [q, setQ] = useState('');
+  const params = useLocalSearchParams<{ q?: string }>();
+  const [view, setView] = useState<View_>(params.q ? 'items' : 'sites');
+  const [scope, setScope] = useState<Scope>(params.q ? 'all' : 'Ongoing');
+  const [q, setQ] = useState(params.q ?? '');
   const [open, setOpen] = useState<ItemTotal | null>(null);
   const budgets = can('profitability.view');
 
@@ -74,7 +76,7 @@ export default function MaterialsScreen() {
         <FilterChips label="Show" value={view} onChange={setView} options={[{ value: 'sites', label: `By site ${lines.length}` }, { value: 'items', label: `By item ${items.length}` }]} />
         <FilterChips label="Sites" value={scope} onChange={setScope} options={[{ value: 'Ongoing', label: 'Ongoing sites' }, { value: 'all', label: 'All sites' }]} />
 
-        {data.isPending ? <EmptyState title="Loading…" /> : view === 'sites' ? (
+        {data.isPending ? <ListSkeleton /> : view === 'sites' ? (
           lines.length === 0 ? <EmptyState title="No materials yet" body="Add materials from a project’s Materials tab." /> : (
             <ListGroup>
               {lines.map((l) => {

@@ -14,6 +14,7 @@ import { portfolio } from '@/features/engineers/logic';
 import { phoneLinks } from '@/features/painters/logic';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { EngineerSheet } from '@/features/engineers/EngineerSheet';
+import { ScreenSkeleton } from '@/components/Skeleton';
 
 export default function EngineerDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,7 +27,7 @@ export default function EngineerDetail() {
   const e = q.data?.find((x) => x.id === id);
   const p = useMemo(() => (e ? portfolio(e, data.sites, data.attendance, data.ledger?.payments ?? []) : null), [e, data]);
 
-  if (!e || !p) return <Screen><NavBar transparent /><EmptyState title={q.isPending ? 'Loading…' : 'Not found'} /></Screen>;
+  if (!e || !p) return <Screen><NavBar transparent />{q.isPending ? <ScreenSkeleton /> : <EmptyState title="Not found" />}</Screen>;
   const links = phoneLinks(e.phone_number);
   const linkedIds = new Set(p.rows.map((r) => r.site.id));
 

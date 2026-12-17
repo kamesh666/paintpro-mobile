@@ -13,6 +13,7 @@ import { Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState } from '@/components/Surfaces';
 import { progressChange, stageChip, statusLabel, tradeGroups } from '../planner';
 import type { SiteRow, TradePlanRow } from '../logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const STEPS = [0, 25, 50, 75, 90, 100];
 
@@ -26,7 +27,7 @@ export function PlannerTab({ site }: { site: SiteRow }) {
   const groups = useMemo(() => tradeGroups(ledger.data?.plans ?? [], site.id), [ledger.data, site.id]);
   const money = can('profitability.view');
 
-  if (ledger.isPending) return <EmptyState title="Loading…" />;
+  if (ledger.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
   if (groups.length === 0) {
     return <Screen contentContainerStyle={{ paddingTop: 12 }}><EmptyState title="No trade plan for this site" body="Plans are made from the estimate in the web app (Trade Planner). They show here once made." /></Screen>;
   }

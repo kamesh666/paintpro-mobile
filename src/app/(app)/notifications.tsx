@@ -9,6 +9,7 @@ import { Card, EmptyState } from '@/components/Surfaces';
 import { useAlerts } from '@/features/notifications/useAlerts';
 import { PhoneReminders } from '@/features/notifications/PhoneReminders';
 import type { AlertKind } from '@/features/notifications/alerts';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const ICON: Record<AlertKind, IconName> = { attendance: 'attendance', summary: 'today', pay: 'pay', arrears: 'pay', budget: 'sites', sync: 'refresh' };
 
@@ -24,7 +25,7 @@ export default function NotificationsScreen() {
   return (
     <Screen contentGap={14}>
       <ScreenHeader back="Today" onBack={() => router.navigate('/today')} title="Notifications" />
-      {!ready ? <EmptyState title="Loading…" /> : alerts.length === 0 ? (
+      {!ready ? <ListSkeleton /> : alerts.length === 0 ? (
         <EmptyState title="All clear" body="Attendance, today’s shifts, weekly pay, budgets and sync problems show up here." />
       ) : (
         <Card style={{ paddingVertical: 4 }}>

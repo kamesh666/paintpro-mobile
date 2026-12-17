@@ -32,6 +32,8 @@ export default function AppTabs() {
       <Tabs.Screen name="more" options={{ title: 'More' }} />
       {/* Opened from the bell on Today; not a tab. */}
       <Tabs.Screen name="notifications" options={{ title: 'Notifications', href: null }} />
+      {/* Opened from the search bar on Today; not a tab. */}
+      <Tabs.Screen name="search" options={{ title: 'Search', href: null }} />
     </Tabs>
     </>
   );

@@ -16,6 +16,7 @@ import { Fab, FilterChips, OptionRow } from '@/components/Controls';
 import { Banner, Screen } from '@/components/Chrome';
 import { EmptyState, SectionTitle } from '@/components/Surfaces';
 import type { PhotoRow, SiteRow } from '../logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 type Stage = 'Before' | 'During' | 'After';
 const STAGES = ['Before', 'During', 'After'] as const;
@@ -57,7 +58,7 @@ export function PhotosTab({ site }: { site: SiteRow }) {
     if (!r.canceled && r.assets[0]) setCaptured(r.assets[0].uri);
   };
 
-  if (features.isPending) return <EmptyState title="Loading…" />;
+  if (features.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
 
   return (
     <View style={{ flex: 1 }}>

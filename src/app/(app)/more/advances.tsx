@@ -17,6 +17,7 @@ import { Fab, OptionRow, SearchField } from '@/components/Controls';
 import { NavBar, Screen, Segmented } from '@/components/Chrome';
 import { Avatar, EmptyState, FigureGrid, ListGroup } from '@/components/Surfaces';
 import { groupAdvances, isActivePainter } from '@/features/painters/logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const MODES = ['Cash', 'PhonePe', 'GPay'] as const;
 
@@ -48,7 +49,7 @@ export default function AdvancesScreen() {
           <Segmented label="Show" value={view} onChange={setView}
             options={[{ value: 'open', label: `Open ${openCount}` }, { value: 'settled', label: 'Settled' }]} />
         </View>
-        {data.isPending ? <EmptyState title="Loading…" />
+        {data.isPending ? <ListSkeleton />
           : groups.length === 0 ? <EmptyState title={view === 'open' ? 'Nothing to recover' : 'No settled advances yet'} />
           : (
             <ListGroup>

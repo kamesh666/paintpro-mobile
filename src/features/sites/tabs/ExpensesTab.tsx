@@ -17,6 +17,7 @@ import { Fab, OptionRow } from '@/components/Controls';
 import { Screen } from '@/components/Chrome';
 import { EmptyState, FigureGrid, ListGroup, ListRow } from '@/components/Surfaces';
 import { EXPENSE_CATEGORIES, expenseLabel, type SiteRow } from '../logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export function ExpensesTab({ site }: { site: SiteRow }) {
   const { can } = useRole();
@@ -32,7 +33,7 @@ export function ExpensesTab({ site }: { site: SiteRow }) {
     <View style={{ flex: 1 }}>
       <Screen contentContainerStyle={{ gap: 14, paddingTop: 12, paddingBottom: 96 }}>
         <FigureGrid figures={[{ label: 'All expenses', value: formatINR(total) }, { label: 'This month', value: formatINR(thisMonth) }]} />
-        {ledger.isPending ? <EmptyState title="Loading…" /> : rows.length === 0 ? <EmptyState title="No expenses yet" body="Tea, transport, tools: tap + to add." /> : (
+        {ledger.isPending ? <ListSkeleton /> : rows.length === 0 ? <EmptyState title="No expenses yet" body="Tea, transport, tools: tap + to add." /> : (
           <ListGroup>
             {rows.map((e) => (
               <ListRow key={e.id} title={e.item_description}

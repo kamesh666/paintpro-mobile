@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSites } from '@/data/repositories/sitesRepo';
 import { useTheme } from '@/theme/ThemeProvider';
 import { font, radius } from '@/theme/tokens';
@@ -29,7 +29,8 @@ export default function ShadeBook() {
   const sites = useSites();
   const { saved, toggle } = useSavedShades();
   const [all, setAll] = useState<BrandColour[]>([]);
-  const [q, setQ] = useState('');
+  const params = useLocalSearchParams<{ q?: string }>();
+  const [q, setQ] = useState(params.q ?? '');
   const [brand, setBrand] = useState('all');
   const [group, setGroup] = useState('all');
   const [siteKey, setSiteKey] = useState('any');

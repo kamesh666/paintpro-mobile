@@ -19,6 +19,7 @@ import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useAlerts } from '@/features/notifications/useAlerts';
 import { font, gradient } from '@/theme/tokens';
+import { ListSkeleton, Skeleton } from '@/components/Skeleton';
 
 type Alert = { key: string; title: string; sub: string; tone: 'bad' | 'warn' | 'acc'; href: Href };
 
@@ -108,6 +109,12 @@ export default function TodayScreen() {
         }
       />
 
+      <Pressable accessibilityRole="search" accessibilityLabel="Search projects, workers, materials and payments" onPress={() => router.push('/search')}
+        style={[styles.searchBar, { backgroundColor: colors.wash2 }]}>
+        <Icon name="search" size={18} color={colors.ink3} strokeWidth={2} />
+        <AppText tone="ink3" style={{ fontSize: 16 }} numberOfLines={1}>Search projects, workers, materials…</AppText>
+      </Pressable>
+
       <Pressable accessibilityRole="button" accessibilityLabel={`Sync: ${syncText}`} onPress={() => router.push('/more/settings')}
         style={[styles.sync, { backgroundColor: off ? colors.chipWarnBg : colors.chipOkBg }]}>
         <View style={[styles.dot, { backgroundColor: off ? colors.warn : colors.ok }]} />
@@ -116,6 +123,8 @@ export default function TodayScreen() {
 
       {data.isError && !data.data ? (
         <EmptyState title="Couldn't load today's figures" body="Connect once to load your data. After that it opens offline." />
+      ) : !s && data.isPending ? (
+        <ListSkeleton figures={4} rows={0} label="Loading today's figures" />
       ) : (
         <FigureGrid figures={figures} />
       )}
@@ -157,7 +166,9 @@ export default function TodayScreen() {
       <Card padded style={{ gap: 12 }}>
         <AppText variant="title2" accessibilityRole="header">Sites today</AppText>
         {sites.isPending ? (
-          <AppText variant="caption">Loading sites…</AppText>
+          <View style={{ gap: 14 }} accessibilityLabel="Loading sites">
+            {[0, 1, 2].map((i) => <View key={i} style={{ gap: 8 }}><Skeleton width={['60%', '45%', '52%'][i] as `${number}%`} height={15} /><Skeleton height={6} r={3} /></View>)}
+          </View>
         ) : running.length === 0 ? (
           <AppText variant="caption">No ongoing sites. They appear here once you add one under Projects.</AppText>
         ) : running.slice(0, 6).map((site) => {
@@ -186,6 +197,7 @@ const styles = StyleSheet.create({
   bell: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   badgeTxt: { color: '#fff', fontSize: 10, lineHeight: 12, fontFamily: font.bold },
+  searchBar: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, minHeight: 44, borderRadius: 12 },
   sync: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, minHeight: 44 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },

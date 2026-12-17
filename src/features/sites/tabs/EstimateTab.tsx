@@ -18,6 +18,7 @@ import { calculateMeasurementTotals, newCategory, parseCategories, quotationHtml
 import { CategorySheet, fmtQty as fmt, num } from '../CategorySheet';
 import type { SiteRow } from '../logic';
 import { AiMeasureSheet } from '../AiMeasureSheet';
+import { ListSkeleton } from '@/components/Skeleton';
 
 
 /** Estimate — the "Site estimate" artboard: work → area × rate, discount, GST, quote. */
@@ -59,7 +60,7 @@ export function EstimateTab({ site }: { site: SiteRow }) {
   const remove = (id: string) => { setCats((list) => list.filter((x) => x.id !== id)); setDirty(true); };
   const add = () => { const c = newCategory('New work', newId('cat')); setCats((l) => [...l, c]); setDirty(true); setEditing(c); };
 
-  if (q.isPending) return <EmptyState title="Loading…" />;
+  if (q.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
 
   const kv = (k: string, v: string, bold = false) => (
     <View style={[styles.kv, { borderBottomColor: colors.rowLine }]}>

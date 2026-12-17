@@ -18,6 +18,7 @@ import { PlannerTab } from '@/features/sites/tabs/PlannerTab';
 import { CrewTab } from '@/features/sites/tabs/CrewTab';
 import { font } from '@/theme/tokens';
 import { useRole } from '@/auth/AuthProvider';
+import { ScreenSkeleton } from '@/components/Skeleton';
 
 const TABS = ['Overview', 'Crew & shifts', 'Materials', 'Expenses', 'Photos', 'Stages', 'Planner', 'Estimate', 'Billing'] as const;
 type Tab = (typeof TABS)[number];
@@ -43,7 +44,7 @@ export default function SiteDetailScreen() {
     return (
       <Screen>
         <NavBar transparent />
-        <EmptyState title={data.isPending ? 'Loading…' : 'Site not found'} body={data.isPending ? undefined : "It may be a site you're not assigned to."} />
+        {data.isPending ? <ScreenSkeleton /> : <EmptyState title="Site not found" body="It may be a site you're not assigned to." />}
       </Screen>
     );
   }

@@ -22,6 +22,7 @@ import { Screen, ScreenHeader, SyncBadge } from '@/components/Chrome';
 import { Avatar, Card, Chip, EmptyState, ListGroup, ListRow } from '@/components/Surfaces';
 import { payRowNote } from '@/features/pay/logic';
 import { usePayWeek } from '@/features/pay/usePayWeek';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd');
 
@@ -69,7 +70,7 @@ export default function PayScreen() {
         </Pressable>
       </View>
 
-      {!o ? <EmptyState title={week.query.isPending ? 'Loading…' : "Couldn't load payroll"} body={week.query.isError ? 'Connect once to load it.' : undefined} /> : (
+      {!o ? (week.query.isPending ? <ListSkeleton figures={2} rows={6} /> : <EmptyState title="Couldn't load payroll" body={week.query.isError ? 'Connect once to load it.' : undefined} />) : (
         <>
           <Card>
             <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 }}>

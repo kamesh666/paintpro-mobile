@@ -24,6 +24,7 @@ import { Card, Chip, EmptyState, ListGroup, SectionTitle } from '@/components/Su
 import { payStatus } from '@/features/pay/logic';
 import { salarySlipHtml } from '@/features/pay/slip';
 import { usePayWeek } from '@/features/pay/usePayWeek';
+import { ScreenSkeleton } from '@/components/Skeleton';
 
 const MODES = ['Cash', 'GPay', 'PhonePe'] as const;
 const shiftLabel = (n: number) => (n === 0.5 ? '½' : n === 1.5 ? '1½' : String(n));
@@ -49,7 +50,7 @@ export default function WorkerStatementScreen() {
   const s = pw.overview?.statements.find((x) => x.labour.id === labourId);
 
   if (!can('payroll.view')) return <Redirect href="/today" />;
-  if (!s) return <Screen><NavBar transparent /><EmptyState title={pw.query.isPending ? 'Loading…' : 'Not found'} /></Screen>;
+  if (!s) return <Screen><NavBar transparent />{pw.query.isPending ? <ScreenSkeleton /> : <EmptyState title="Not found" />}</Screen>;
 
   const status = payStatus(s);
   const due = Math.max(0, s.totalPayableAmount - s.amountPaid);
