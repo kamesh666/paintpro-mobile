@@ -26,6 +26,7 @@ import { salarySlipHtml } from '@/features/pay/slip';
 import { usePayWeek } from '@/features/pay/usePayWeek';
 import { ScreenSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
+import { DAY_LABEL, leaveDays, weekDays } from '@/features/pay/weekDays';
 
 const MODES = ['Cash', 'GPay', 'PhonePe'] as const;
 const shiftLabel = (n: number) => (n === 0.5 ? '½' : n === 1.5 ? '1½' : String(n));
@@ -56,7 +57,8 @@ export default function WorkerStatementScreen() {
 
   const status = payStatus(s);
   const due = Math.max(0, s.totalPayableAmount - s.amountPaid);
-  const days = [...s.weekAttendance].sort((a, b) => a.date.localeCompare(b.date));
+  const days = weekDays(week, s.weekAttendance, format(new Date(), 'yyyy-MM-dd'), s.labour.joined_date);
+  const leaves = leaveDays(days);
   const weekAdv = s.unsettledAdvances.filter((a) => a.date >= week);
   const olderAdv = s.unsettledAdvances.filter((a) => a.date < week);
   const payNow = Number(amount.replace(/[,₹\s]/g, ''));
@@ -108,17 +110,23 @@ export default function WorkerStatementScreen() {
         </View>
 
         <View style={{ gap: 8 }}>
-          <SectionTitle title={`Days worked · ${s.totalShiftsWorked} shifts`} />
-          {days.length === 0 ? <AppText variant="caption" style={{ paddingHorizontal: 16 }}>No attendance this week.</AppText> : (
+          <SectionTitle title={`Days worked · ${s.totalShiftsWorked} shifts${leaves ? ` · ${leaves} leave` : ''}`} />
+          {days.length === 0 ? <AppText variant="caption" style={{ paddingHorizontal: 16 }}>This week hasn’t started yet.</AppText> : (
             <ListGroup>
-              {days.map((a) => (
+              {days.flatMap((d) => d.status === 'worked' ? d.rows.map((a, i) => (
                 <View key={a.id} style={styles.dayRow}>
-                  <AppText variant="caption" style={{ width: 64 }}>{format(parseISO(a.date), 'EEE d')}</AppText>
+                  <AppText variant="caption" style={{ width: 64 }}>{i === 0 ? format(parseISO(d.date), 'EEE d') : ''}</AppText>
                   <AppText variant="bodyMedium" numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>{a.is_casual_work ? 'Casual work' : siteName.get(a.site_id ?? '') ?? 'Site'}</AppText>
                   <AppText numeric tone="ink2" style={{ width: 30, fontFamily: font.semibold }}>{shiftLabel(Number(a.shift_count))}</AppText>
                   <AppText numeric style={{ width: 72, textAlign: 'right', fontFamily: font.semibold }}>{formatINR(Number(a.wage_for_day))}</AppText>
                 </View>
-              ))}
+              )) : [(
+                <View key={d.date} style={styles.dayRow} accessibilityLabel={`${format(parseISO(d.date), 'EEEE d')}: ${DAY_LABEL[d.status]}`}>
+                  <AppText variant="caption" style={{ width: 64 }}>{format(parseISO(d.date), 'EEE d')}</AppText>
+                  <AppText variant="bodyMedium" tone={d.status === 'leave' ? 'warn' : 'ink3'} style={{ flex: 1, fontSize: 14 }}>{DAY_LABEL[d.status]}</AppText>
+                  <AppText numeric tone="ink3" style={{ width: 72, textAlign: 'right' }}>—</AppText>
+                </View>
+              )])}
             </ListGroup>
           )}
         </View>
