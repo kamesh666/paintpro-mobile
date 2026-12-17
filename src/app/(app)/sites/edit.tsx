@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useRole } from '@/auth/AuthProvider';
 import { useUpdateSite, type SiteEdit } from '@/data/repositories/siteRepos';
@@ -14,6 +14,7 @@ import { FilterChips } from '@/components/Controls';
 import { EmptyState } from '@/components/Surfaces';
 import type { SiteRow } from '@/features/sites/logic';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const money = (s: string) => Number(s.replace(/[,₹\s]/g, ''));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,6 +31,7 @@ export default function EditSiteScreen() {
 }
 
 function EditForm({ site }: { site: SiteRow }) {
+  const toast = useToast();
   const { colors } = useTheme();
   const { online } = useSync();
   const update = useUpdateSite();
@@ -63,7 +65,7 @@ function EditForm({ site }: { site: SiteRow }) {
       end_date: end.trim() || null, notes: notes.trim() || null,
     }, {
       onSuccess: () => router.back(),
-      onError: (e) => Alert.alert("Couldn't save the project", (e as Error).message),
+      onError: (e) => toast.error("Couldn't save the project", (e as Error).message),
     });
   };
 

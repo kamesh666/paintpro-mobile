@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, ScrollView, Share, View } from 'react-native';
+import { ScrollView, Share, View } from 'react-native';
 import { format, parseISO } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
 import { useAddMaterial, useMarkClaimed, useSiteLedger } from '@/data/repositories/siteRepos';
@@ -16,9 +16,11 @@ import { ActionBar, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, ListRow } from '@/components/Surfaces';
 import { BILLING, MATERIAL_CATEGORIES, MATERIAL_UNITS, materialStatus, materialSummary, type MaterialRow, type SiteRow } from '../logic';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 /** `startAdding`: open the Add material sheet straight away (from the project action bar). */
 export function MaterialsTab({ site, startAdding = false }: { site: SiteRow; startAdding?: boolean }) {
+  const toast = useToast();
   const { colors } = useTheme();
   const { can } = useRole();
   const ledger = useSiteLedger();
@@ -95,7 +97,7 @@ export function MaterialsTab({ site, startAdding = false }: { site: SiteRow; sta
             {open.billing_status === BILLING.reimbursed && !open.is_reimbursed && can('clientPayments.manage') ? (
               <Button title={online ? 'Mark as claimed from client' : 'Needs internet'} disabled={!online} loading={claim.isPending}
                 onPress={() => claim.mutate({ ids: [open.id] }, {
-                  onSuccess: () => setOpen(null), onError: (e) => Alert.alert("Couldn't update", (e as Error).message) })} />
+                  onSuccess: () => setOpen(null), onError: (e) => toast.error("Couldn't update", (e as Error).message) })} />
             ) : null}
           </View>
         ) : null}
@@ -108,6 +110,7 @@ const BILLING_OPTIONS = ['My cost', 'Client pays back', 'Client gave'] as const;
 const billingValue = { 'My cost': BILLING.contractor, 'Client pays back': BILLING.reimbursed, 'Client gave': BILLING.supplied } as const;
 
 function AddMaterialSheet({ site, visible, onClose }: { site: SiteRow; visible: boolean; onClose: () => void }) {
+  const toast = useToast();
   const add = useAddMaterial();
   const [name, setName] = useState('');
   const [category, setCategory] = useState<(typeof MATERIAL_CATEGORIES)[number]>('Putty');
@@ -133,7 +136,7 @@ function AddMaterialSheet({ site, visible, onClose }: { site: SiteRow; visible: 
       unit_price: Number(price), total_cost: total, billing_status: billingValue[billing], dispatch_date: format(new Date(), 'yyyy-MM-dd'),
       vendor_store_name: vendor.trim() || null, invoice_bill_number: null, application_area: null, notes: null,
     }, {
-      onSuccess: (r) => { reset(); onClose(); if (r.offline) Alert.alert('Saved on this phone', 'It uploads when you’re back online.'); },
+      onSuccess: (r) => { reset(); onClose(); toast.ok(`${name.trim()} added`, { body: r.offline ? 'Saved on this phone; it uploads when you’re back online.' : undefined, undo: r.undo }); },
       onError: (e) => setError((e as Error).message),
     });
   };

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { format, parseISO } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
@@ -18,6 +18,7 @@ import { NavBar, Screen, Segmented } from '@/components/Chrome';
 import { Avatar, EmptyState, FigureGrid, ListGroup } from '@/components/Surfaces';
 import { groupAdvances, isActivePainter } from '@/features/painters/logic';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const MODES = ['Cash', 'PhonePe', 'GPay'] as const;
 
@@ -89,6 +90,7 @@ export default function AdvancesScreen() {
 function GiveSheet({ visible, presetLabourId, labours, onClose }: {
   visible: boolean; presetLabourId: string | null; labours: { id: string; name: string; role: string }[]; onClose: () => void;
 }) {
+  const toast = useToast();
   const { colors } = useTheme();
   const give = useGiveAdvance();
   const [labourId, setLabourId] = useState<string | null>(presetLabourId);
@@ -116,7 +118,7 @@ function GiveSheet({ visible, presetLabourId, labours, onClose }: {
     give.mutate({ labour_id: chosen.id, amount: Math.round(n), reason, payment_mode: mode, date }, {
       onSuccess: (r) => {
         onClose();
-        Alert.alert('Advance recorded', `${formatINR(Math.round(n))} to ${chosen.name}.${r.offline ? ' Saved on this phone; it uploads when you’re online.' : ''}`);
+        toast.ok(`Advance of ${formatINR(Math.round(n))} to ${chosen.name}`, { body: r.offline ? 'Saved on this phone; it uploads when you’re online.' : undefined, undo: r.undo });
       },
       onError: (e) => setError((e as Error).message),
     });

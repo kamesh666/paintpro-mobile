@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { addDays, format, parseISO } from 'date-fns';
@@ -25,12 +25,14 @@ import { payStatus } from '@/features/pay/logic';
 import { salarySlipHtml } from '@/features/pay/slip';
 import { usePayWeek } from '@/features/pay/usePayWeek';
 import { ScreenSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const MODES = ['Cash', 'GPay', 'PhonePe'] as const;
 const shiftLabel = (n: number) => (n === 0.5 ? '½' : n === 1.5 ? '1½' : String(n));
 
 /** Worker statement — the "Worker statement" artboard, with the "Pay a painter" sheet. */
 export default function WorkerStatementScreen() {
+  const toast = useToast();
   const { labourId, week } = useLocalSearchParams<{ labourId: string; week: string }>();
   const biz = useBusiness();
   const { can } = useRole();
@@ -74,16 +76,16 @@ export default function WorkerStatementScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setPaying(null);
         const rest = r?.remaining_pending_balance ?? leftAfter;
-        Alert.alert('Payment recorded', `${formatINR(payNow)} to ${s.labour.name} by ${mode}.${rest > 0 ? ` ${formatINR(rest)} moves to next week.` : ''}`);
+        toast.ok(`Paid ${formatINR(payNow)} to ${s.labour.name}`, { body: `By ${mode}.${rest > 0 ? ` ${formatINR(rest)} moves to next week.` : ''}` });
       },
-      onError: (e) => Alert.alert("Couldn't record the payment", `${(e as Error).message}\n\nNothing was saved twice. Check your connection and try again.`),
+      onError: (e) => toast.error("Couldn't record the payment", `${(e as Error).message}\n\nNothing was saved twice. Check your connection and try again.`),
     });
   };
 
   const slip = () => shareHtmlAsPdf(salarySlipHtml(s, {
     business: biz,
     siteName: (id) => (id ? siteName.get(id) ?? 'Site' : 'Casual work'), weekLabel: formatWeekLabel(week, end),
-  }), `Salary slip · ${s.labour.name}`).catch((e) => Alert.alert("Couldn't make the slip", (e as Error).message));
+  }), `Salary slip · ${s.labour.name}`).catch((e) => toast.error("Couldn't make the slip", (e as Error).message));
 
   const kv = (k: string, v: string, tone?: 'ok') => (
     <View style={[styles.kv, { borderBottomColor: colors.rowLine }]}>

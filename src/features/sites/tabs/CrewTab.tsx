@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { useRole, useWorkspace } from '@/auth/AuthProvider';
 import { initials } from '@/auth/workspace';
@@ -20,6 +20,7 @@ import { useSitesWithMoney } from '../useSiteData';
 import { shiftMatrix, shiftText, workReport } from '../shiftMatrix';
 import { barTone, type SiteRow } from '../logic';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const NAME_W = 132;
 const DAY_W = 50;
@@ -31,6 +32,7 @@ const pct = (v: number, of: number) => (of > 0 ? `${(Math.round((v / of) * 1000)
  * Tap a day to change a painter's shift on this project (same rule as the register: one row per painter per day).
  */
 export function CrewTab({ site }: { site: SiteRow }) {
+  const toast = useToast();
   const { can } = useRole();
   const { colors } = useTheme();
   const data = useSitesWithMoney();
@@ -54,7 +56,7 @@ export function CrewTab({ site }: { site: SiteRow }) {
   const dayLabels = dates.map((d) => format(new Date(`${d}T12:00:00`), 'EEE'));
 
   const shareReport = () => Share.share({ message: workReport(site.site_name, range, m, dayLabels, seesMoney) })
-    .catch((e) => Alert.alert("Couldn't share", (e as Error).message));
+    .catch((e) => toast.error("Couldn't share", (e as Error).message));
 
   if (data.isPending || labours.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
 
@@ -209,6 +211,7 @@ export function CrewTab({ site }: { site: SiteRow }) {
 function ShiftSheet({ site, labour, date, attendance, siteName, onClose }: {
   site: SiteRow; labour: LabourRow; date: string; attendance: AttendanceRow[]; siteName: (id: string) => string; onClose: () => void;
 }) {
+  const toast = useToast();
   const ws = useWorkspace();
   const { colors } = useTheme();
   const save = useSaveAttendanceDay(date);
@@ -222,7 +225,7 @@ function ShiftSheet({ site, labour, date, attendance, siteName, onClose }: {
     drafts = setShift(drafts, labour, shift);
     const ops = diffForSave(drafts, date, { orgId: ws.orgId, ownerUserId: ws.org?.owner_id ?? ws.userId, newId: () => newId('att') });
     if (ops.length === 0) return onClose();
-    save.mutate(drafts, { onSuccess: onClose, onError: (e) => Alert.alert("Couldn't save the shift", (e as Error).message) });
+    save.mutate(drafts, { onSuccess: onClose, onError: (e) => toast.error("Couldn't save the shift", (e as Error).message) });
   };
 
   return (

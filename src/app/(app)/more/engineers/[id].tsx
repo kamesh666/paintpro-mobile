@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEngineers, useLinkSiteToEngineer } from '@/data/repositories/phase3Repos';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -15,8 +15,10 @@ import { phoneLinks } from '@/features/painters/logic';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { EngineerSheet } from '@/features/engineers/EngineerSheet';
 import { ScreenSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 export default function EngineerDetail() {
+  const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const q = useEngineers();
@@ -63,7 +65,7 @@ export default function EngineerDetail() {
         {data.sites.filter((s) => !linkedIds.has(s.id)).slice(0, 30).map((s) => (
           <ListRow key={s.id} title={s.site_name} subtitle={s.client_name}
             onPress={() => link.mutate({ siteId: s.id, engineerId: e.id }, {
-              onSuccess: () => setLinking(false), onError: (err) => Alert.alert("Couldn't link", (err as Error).message) })} />
+              onSuccess: () => setLinking(false), onError: (err) => toast.error("Couldn't link", (err as Error).message) })} />
         ))}
       </Sheet>
     </Screen>

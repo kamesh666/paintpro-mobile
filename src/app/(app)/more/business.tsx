@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useRole } from '@/auth/AuthProvider';
 import { useSync } from '@/data/SyncProvider';
@@ -10,6 +10,7 @@ import { Banner, ModalBar } from '@/components/Chrome';
 import { Card } from '@/components/Surfaces';
 import { DEFAULT_TERMS, GSTIN_RE, IFSC_RE, PAN_RE, type Business } from '@/features/business/business';
 import { useBusiness, useSaveBusiness } from '@/features/business/useBusiness';
+import { useToast } from '@/components/Toast';
 
 /** Business details — the service provider's name, contact, GST, bank and quotation terms, printed on every PDF. */
 export default function BusinessScreen() {
@@ -20,6 +21,7 @@ export default function BusinessScreen() {
 }
 
 function BusinessForm({ initial }: { initial: Business }) {
+  const toast = useToast();
   const { colors } = useTheme();
   const { online } = useSync();
   const save = useSaveBusiness();
@@ -45,7 +47,7 @@ function BusinessForm({ initial }: { initial: Business }) {
     if (!Number.isInteger(days) || days < 1 || days > 365) return setError('Quote validity should be 1 to 365 days.');
     save.mutate({ ...b, gstin, pan, bank: { ...b.bank, ifsc }, validityDays: days }, {
       onSuccess: () => router.back(),
-      onError: (e) => Alert.alert("Couldn't save", (e as Error).message),
+      onError: (e) => toast.error("Couldn't save", (e as Error).message),
     });
   };
 

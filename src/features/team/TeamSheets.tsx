@@ -12,6 +12,7 @@ import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
 import { Banner } from '@/components/Chrome';
 import type { MemberRow } from '@/auth/workspace';
+import { useToast } from '@/components/Toast';
 
 function SitePicker({ all, setAll, ids, setIds }: { all: boolean; setAll: (v: boolean) => void; ids: string[]; setIds: (v: string[]) => void }) {
   const { colors } = useTheme();
@@ -45,6 +46,7 @@ function SitePicker({ all, setAll, ids, setIds }: { all: boolean; setAll: (v: bo
 
 /** Invite a supervisor: creates their login (manage-supervisor, action "create"). */
 export function InviteSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const toast = useToast();
   const act = useTeamAction();
   const { online } = useSync();
   const [name, setName] = useState('');
@@ -56,10 +58,10 @@ export function InviteSheet({ visible, onClose }: { visible: boolean; onClose: (
   useEffect(() => { if (visible) { setName(''); setEmail(''); setPhone(''); setPassword(''); setAll(true); setIds([]); } }, [visible]);
 
   const submit = () => {
-    if (password.length < 8) return Alert.alert('Password too short', 'Use at least 8 characters. Give it to the supervisor yourself.');
+    if (password.length < 8) return toast.error('Password too short', 'Use at least 8 characters. Give it to the supervisor yourself.');
     act.mutate({ action: 'create', name, email, phone, password, all_sites: all, site_ids: ids }, {
       onSuccess: () => { onClose(); Alert.alert('Supervisor added', `${name} can sign in with ${email.trim().toLowerCase()} and the password you set.`); },
-      onError: (e) => Alert.alert("Couldn't add", (e as Error).message),
+      onError: (e) => toast.error("Couldn't add", (e as Error).message),
     });
   };
   return (
@@ -80,6 +82,7 @@ export function InviteSheet({ visible, onClose }: { visible: boolean; onClose: (
 
 /** Change a supervisor's sites, or switch them off (manage-supervisor, action "update"). */
 export function MemberSheet({ member, onClose }: { member: MemberRow | null; onClose: () => void }) {
+  const toast = useToast();
   const act = useTeamAction();
   const { online } = useSync();
   const [all, setAll] = useState(true);
@@ -93,7 +96,7 @@ export function MemberSheet({ member, onClose }: { member: MemberRow | null; onC
   }, [member]);
   if (!member) return <Sheet visible={false} onClose={onClose}><View /></Sheet>;
   const save = () => act.mutate({ action: 'update', member_id: member.id, all_sites: all, site_ids: ids, is_active: active }, {
-    onSuccess: onClose, onError: (e) => Alert.alert("Couldn't update", (e as Error).message),
+    onSuccess: onClose, onError: (e) => toast.error("Couldn't update", (e as Error).message),
   });
   return (
     <Sheet visible onClose={onClose} title={member.name}>

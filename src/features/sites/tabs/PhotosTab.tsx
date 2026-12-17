@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,12 +17,14 @@ import { ActionBar, Banner, Screen } from '@/components/Chrome';
 import { EmptyState, SectionTitle } from '@/components/Surfaces';
 import type { PhotoRow, SiteRow } from '../logic';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 type Stage = 'Before' | 'During' | 'After';
 const STAGES = ['Before', 'During', 'After'] as const;
 
 /** Photos — the "Site photos" artboard: day groups, Before / During / After, stars. */
 export function PhotosTab({ site }: { site: SiteRow }) {
+  const toast = useToast();
   const { colors } = useTheme();
   const { can } = useRole();
   const { width } = useWindowDimensions();
@@ -53,7 +55,7 @@ export function PhotosTab({ site }: { site: SiteRow }) {
 
   const capture = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return Alert.alert('Camera not allowed', 'Allow camera access in your phone settings to take site photos.');
+    if (!perm.granted) return toast.error('Camera not allowed', 'Allow camera access in your phone settings to take site photos.');
     const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85 });
     if (!r.canceled && r.assets[0]) setCaptured(r.assets[0].uri);
   };
@@ -109,6 +111,7 @@ export function PhotosTab({ site }: { site: SiteRow }) {
 }
 
 function CaptureSheet({ site, uri, onClose }: { site: SiteRow; uri: string | null; onClose: () => void }) {
+  const toast = useToast();
   const add = useAddPhoto();
   const [stage, setStage] = useState<Stage>('During');
   const [caption, setCaption] = useState('');
@@ -116,7 +119,7 @@ function CaptureSheet({ site, uri, onClose }: { site: SiteRow; uri: string | nul
     if (!uri) return;
     add.mutate({ site_id: site.id, uri, stage_category: stage, caption }, {
       onSuccess: () => { setCaption(''); onClose(); },
-      onError: (e) => Alert.alert("Couldn't save the photo", (e as Error).message),
+      onError: (e) => toast.error("Couldn't save the photo", (e as Error).message),
     });
   };
   return (

@@ -19,10 +19,12 @@ import { CategorySheet, fmtQty as fmt, num } from '../CategorySheet';
 import type { SiteRow } from '../logic';
 import { AiMeasureSheet } from '../AiMeasureSheet';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 
 /** Estimate — the "Site estimate" artboard: work → area × rate, discount, GST, quote. */
 export function EstimateTab({ site }: { site: SiteRow }) {
+  const toast = useToast();
   const biz = useBusiness();
   const { colors } = useTheme();
   const { online } = useSync();
@@ -45,8 +47,8 @@ export function EstimateTab({ site }: { site: SiteRow }) {
   const e = useMemo(() => calculateMeasurementTotals({ categories: cats, discount_amount: num(discount), tax_percent: num(tax) }), [cats, discount, tax]);
 
   const persist = (syncBudget = false) => save.mutate({ existing: q.data ?? null, categories: e.categories, discount: e.discount_amount, tax: e.tax_percent, syncBudget }, {
-    onSuccess: () => { setDirty(false); if (syncBudget) Alert.alert('Budget updated', `Site budget is now ${formatINR(e.final_estimate_total)}.`); },
-    onError: (err) => Alert.alert("Couldn't save the estimate", (err as Error).message),
+    onSuccess: () => { setDirty(false); if (syncBudget) toast.ok('Budget updated', { body: `Site budget is now ${formatINR(e.final_estimate_total)}.` }); },
+    onError: (err) => toast.error("Couldn't save the estimate", (err as Error).message),
   });
 
   const syncBudget = () => Alert.alert('Use this as the site budget?',
@@ -54,7 +56,7 @@ export function EstimateTab({ site }: { site: SiteRow }) {
     [{ text: 'Cancel', style: 'cancel' }, { text: 'Update budget', onPress: () => persist(true) }]);
 
   const send = () => shareHtmlAsPdf(quotationHtml(site, e, biz, `Q-${site.site_name.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`), `Quotation · ${site.site_name}`)
-    .catch((err) => Alert.alert("Couldn't make the quotation", (err as Error).message));
+    .catch((err) => toast.error("Couldn't make the quotation", (err as Error).message));
 
   const update = (c: MeasurementCategory) => { setCats((list) => list.map((x) => (x.id === c.id ? c : x))); setDirty(true); };
   const remove = (id: string) => { setCats((list) => list.filter((x) => x.id !== id)); setDirty(true); };

@@ -24,11 +24,13 @@ import {
   type Drafts, type LabourRow, type Shift, type Target,
 } from '@/features/attendance/register';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd');
 const fmtShifts = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
 export default function AttendanceScreen() {
+  const toast = useToast();
   const ws = useWorkspace();
   const { colors } = useTheme();
   const sync = useSync();
@@ -132,7 +134,7 @@ export default function AttendanceScreen() {
       if (r.queuedWhileOffline) setOfflineSheet(totals);
       else setNotice(r.ops.length ? `Saved ${format(day, 'EEEE')}.` : 'Nothing changed.');
     } catch (e) {
-      Alert.alert("Couldn't save", e instanceof Error ? e.message : 'Try again.');
+      toast.error("Couldn't save", e instanceof Error ? e.message : 'Try again.');
     }
   };
 
@@ -339,6 +341,7 @@ function RowSheet({ labour, drafts, onClose, onWage, onNotes }: {
   labour: LabourRow | null; drafts: Drafts; onClose: () => void;
   onWage: (id: string, wage: number | null, daily: number) => void; onNotes: (id: string, notes: string) => void;
 }) {
+  const toast = useToast();
   const d = labour ? drafts[labour.id] : null;
   const [wage, setWage] = useState('');
   const [notes, setNotesText] = useState('');
@@ -353,7 +356,7 @@ function RowSheet({ labour, drafts, onClose, onWage, onNotes }: {
   const standard = calcWage(labour.daily_wage, d.shift || 1);
   const apply = () => {
     const n = wage.trim() === '' ? null : Number(wage);
-    if (n !== null && (!Number.isFinite(n) || n < 0)) return Alert.alert('Enter a valid amount');
+    if (n !== null && (!Number.isFinite(n) || n < 0)) return toast.error('Enter a valid amount');
     onWage(labour.id, n, labour.daily_wage);
     onNotes(labour.id, notes);
     onClose();

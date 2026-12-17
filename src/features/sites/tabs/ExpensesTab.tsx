@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { format, parseISO } from 'date-fns';
@@ -18,6 +18,7 @@ import { ActionBar, Screen } from '@/components/Chrome';
 import { EmptyState, FigureGrid, ListGroup, ListRow } from '@/components/Surfaces';
 import { EXPENSE_CATEGORIES, expenseLabel, type SiteRow } from '../logic';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 export function ExpensesTab({ site }: { site: SiteRow }) {
   const { can } = useRole();
@@ -53,6 +54,7 @@ const MODES = ['Cash', 'GPay', 'PhonePe'] as const;
 
 /** Add expense — the "Add expense" artboard: big amount, category chips, paid by, receipt photo. */
 function AddExpenseSheet({ site, visible, onClose }: { site: SiteRow; visible: boolean; onClose: () => void }) {
+  const toast = useToast();
   const { colors } = useTheme();
   const add = useAddExpense();
   const features = useServerFeatures();
@@ -66,7 +68,7 @@ function AddExpenseSheet({ site, visible, onClose }: { site: SiteRow; visible: b
 
   const snap = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return Alert.alert('Camera not allowed', 'Allow camera access in your phone settings to photograph receipts.');
+    if (!perm.granted) return toast.error('Camera not allowed', 'Allow camera access in your phone settings to photograph receipts.');
     const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
     if (!r.canceled && r.assets[0]) setReceipt(r.assets[0].uri);
   };
@@ -79,7 +81,7 @@ function AddExpenseSheet({ site, visible, onClose }: { site: SiteRow; visible: b
       amount: Math.round(n * 100) / 100, payment_mode: mode, receiptUri: canAttach ? receipt : null }, {
       onSuccess: (r) => {
         setAmount(''); setWhat(''); setReceipt(null); setError(null); onClose();
-        if (r.offline) Alert.alert('Saved on this phone', 'It uploads when you’re back online.');
+        toast.ok('Expense added', { body: r.offline ? 'Saved on this phone; it uploads when you’re back online.' : undefined, undo: r.undo });
       },
       onError: (e) => setError((e as Error).message),
     });

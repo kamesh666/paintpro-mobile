@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { addDays, format, startOfWeek } from 'date-fns';
-import { Alert } from 'react-native';
 import { useRole, useWorkspace } from '@/auth/AuthProvider';
 import { useBusiness } from '@/features/business/useBusiness';
 import { fetchBankAccounts, shareHtmlAsPdf } from '@/data/repositories/payRepos';
@@ -23,11 +22,13 @@ import { Avatar, Card, Chip, EmptyState, ListGroup, ListRow } from '@/components
 import { payRowNote } from '@/features/pay/logic';
 import { usePayWeek } from '@/features/pay/usePayWeek';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd');
 
 /** Pay — the "Pay this week" artboard. */
 export default function PayScreen() {
+  const toast = useToast();
   const { can } = useRole();
   const ws = useWorkspace();
   const biz = useBusiness();
@@ -104,7 +105,7 @@ export default function PayScreen() {
                 try {
                   const banks = await fetchBankAccounts(ws.orgId);
                   await shareHtmlAsPdf(bankSheetHtml(bankSheetRows(o.statements, banks), { business: biz, weekLabel: formatWeekLabel(start, end) }), 'Bank transfer sheet');
-                } catch (e) { Alert.alert("Couldn't make the sheet", `${(e as Error).message}${'\n\n'}Bank details need internet.`); }
+                } catch (e) { toast.error("Couldn't make the sheet", `${(e as Error).message}${'\n\n'}Bank details need internet.`); }
               }} />
           ) : null}
           </View>

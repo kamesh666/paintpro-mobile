@@ -16,7 +16,7 @@ export type SyncState = {
   lastSyncedAt: number | null;
 };
 
-type SyncValue = SyncState & {
+export type SyncValue = SyncState & {
   /** Validate and queue one field write; sends right away when online. */
   queue: (item: NewOutboxItem) => Promise<OutboxItem>;
   /**

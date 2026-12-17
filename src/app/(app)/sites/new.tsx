@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { format } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
@@ -12,11 +12,13 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Banner, NavBar } from '@/components/Chrome';
+import { useToast } from '@/components/Toast';
 
 type SiteType = 'Contract' | 'Labour-Based';
 
 /** New site — the "New site" artboard (contractor, needs internet). */
 export default function NewSiteScreen() {
+  const toast = useToast();
   const { can } = useRole();
   const { colors } = useTheme();
   const { online } = useSync();
@@ -49,7 +51,7 @@ export default function NewSiteScreen() {
       total_budget: b, client_rate_per_shift: r, start_date: start, presetId: stages ? preset : null,
     }, {
       onSuccess: (id) => router.replace({ pathname: '/sites/[id]', params: { id } }),
-      onError: (e) => Alert.alert("Couldn't create the site", (e as Error).message),
+      onError: (e) => toast.error("Couldn't create the site", (e as Error).message),
     });
   };
 

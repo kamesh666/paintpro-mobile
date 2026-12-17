@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { format, parseISO } from 'date-fns';
 import { useBusiness } from '@/features/business/useBusiness';
 import { useAddClientPayment, useSiteLedger } from '@/data/repositories/siteRepos';
@@ -19,11 +19,13 @@ import { billingTotals, billingWeeks, invoiceHtml, isAdvance, noteText, paymentN
 import type { ClientPaymentRow, SiteRow } from '../logic';
 import { useSitesWithMoney } from '../useSiteData';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const MODES = ['Cash', 'GPay', 'PhonePe'] as const;
 
 /** Billing + client payments — the "Site billing" artboard (contractor only). */
 export function BillingTab({ site }: { site: SiteRow }) {
+  const toast = useToast();
   const biz = useBusiness();
   const { colors } = useTheme();
   const { online } = useSync();
@@ -64,12 +66,12 @@ export function BillingTab({ site }: { site: SiteRow }) {
 
   const receipt = (p: ClientPaymentRow) => shareHtmlAsPdf(
     receiptHtml(site, p, t, biz, `RCPT-${p.payment_date.slice(2).replace(/-/g, '')}-${p.id.replace(/[^A-Za-z0-9]/g, '').slice(-4).toUpperCase()}`),
-    `${isAdvance(p) ? 'Advance receipt' : 'Receipt'} · ${site.site_name}`).catch((e) => Alert.alert("Couldn't make the receipt", (e as Error).message));
+    `${isAdvance(p) ? 'Advance receipt' : 'Receipt'} · ${site.site_name}`).catch((e) => toast.error("Couldn't make the receipt", (e as Error).message));
 
   const invoice = () => shareHtmlAsPdf(
     invoiceHtml(site, weeks, payments, biz,
       `INV-${site.site_name.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}-${format(new Date(), 'yyMMdd')}`),
-    `Invoice · ${site.site_name}`).catch((e) => Alert.alert("Couldn't make the invoice", (e as Error).message));
+    `Invoice · ${site.site_name}`).catch((e) => toast.error("Couldn't make the invoice", (e as Error).message));
 
   if (ledger.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
 

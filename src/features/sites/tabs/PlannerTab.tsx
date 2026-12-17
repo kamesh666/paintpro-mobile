@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useRole } from '@/auth/AuthProvider';
 import { useSiteLedger, useUpdateRow } from '@/data/repositories/siteRepos';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -14,11 +14,13 @@ import { Card, Chip, EmptyState } from '@/components/Surfaces';
 import { progressChange, stageChip, statusLabel, tradeGroups } from '../planner';
 import type { SiteRow, TradePlanRow } from '../logic';
 import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const STEPS = [0, 25, 50, 75, 90, 100];
 
 /** Trade Planner: stages per trade with progress, shifts used vs ceiling and risk (web logic). */
 export function PlannerTab({ site }: { site: SiteRow }) {
+  const toast = useToast();
   const { colors } = useTheme();
   const { can } = useRole();
   const ledger = useSiteLedger();
@@ -34,7 +36,7 @@ export function PlannerTab({ site }: { site: SiteRow }) {
 
   const set = (p: TradePlanRow, pct: number) => {
     setOpen(null);
-    update.mutate({ id: p.id, ...progressChange(pct) }, { onError: (e) => Alert.alert("Couldn't update", (e as Error).message) });
+    update.mutate({ id: p.id, ...progressChange(pct) }, { onError: (e) => toast.error("Couldn't update", (e as Error).message) });
   };
 
   return (
