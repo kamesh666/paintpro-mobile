@@ -16,7 +16,10 @@ export default function SetupScreen() {
   const { session, createBusiness, signOut, refresh } = useAuth();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const meta = (session?.user.user_metadata ?? {}) as { full_name?: string; business_name?: string; phone_number?: string };
+  const meta = (session?.user.user_metadata ?? {}) as {
+    full_name?: string; business_name?: string; phone_number?: string; org_type?: 'contractor' | 'builder'; trade_code?: string | null;
+    trade_specialization?: string; primary_operating_hub?: string; gstin?: string; contractor_license?: string; depot_address?: string; currency?: string;
+  };
   const [fullName, setFullName] = useState(meta.full_name ?? '');
   const [businessName, setBusinessName] = useState(meta.business_name ?? '');
   const [phone, setPhone] = useState(meta.phone_number ?? '');
@@ -27,7 +30,11 @@ export default function SetupScreen() {
     setError(null);
     if (fullName.trim().length < 2 || businessName.trim().length < 2) return setError('Enter your name and business name.');
     setBusy(true);
-    const r = await createBusiness({ fullName, businessName, phone });
+    // What was entered at sign-up before the email was confirmed (trade, city, GSTIN, …) comes along.
+    const r = await createBusiness({
+      fullName, businessName, phone, orgType: meta.org_type, tradeCode: meta.trade_code, tradeSpecialization: meta.trade_specialization,
+      city: meta.primary_operating_hub, gstin: meta.gstin, license: meta.contractor_license, yard: meta.depot_address, currency: meta.currency,
+    });
     setBusy(false);
     if (!r.ok) setError(r.error);
   };

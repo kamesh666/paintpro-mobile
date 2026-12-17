@@ -1062,6 +1062,7 @@ export type Database = {
           id: string
           name: string
           org_code: string
+          org_type: string
           owner_id: string
           phone_number: string | null
           updated_at: string
@@ -1074,6 +1075,7 @@ export type Database = {
           id: string
           name: string
           org_code: string
+          org_type?: string
           owner_id: string
           phone_number?: string | null
           updated_at?: string
@@ -1086,6 +1088,7 @@ export type Database = {
           id?: string
           name?: string
           org_code?: string
+          org_type?: string
           owner_id?: string
           phone_number?: string | null
           updated_at?: string
@@ -1095,6 +1098,19 @@ export type Database = {
       profiles: {
         Row: {
           address: string | null
+          alt_phone_number: string | null
+          bank_account_holder: string | null
+          bank_account_number: string | null
+          bank_branch: string | null
+          bank_ifsc: string | null
+          bank_name: string | null
+          business_email: string | null
+          quote_terms: string | null
+          sac_code: string | null
+          state: string | null
+          upi_id: string | null
+          website: string | null
+          quote_validity_days: number | null
           avatar_url: string | null
           business_name: string | null
           contractor_license: string | null
@@ -1119,6 +1135,19 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          alt_phone_number?: string | null
+          bank_account_holder?: string | null
+          bank_account_number?: string | null
+          bank_branch?: string | null
+          bank_ifsc?: string | null
+          bank_name?: string | null
+          business_email?: string | null
+          quote_terms?: string | null
+          sac_code?: string | null
+          state?: string | null
+          upi_id?: string | null
+          website?: string | null
+          quote_validity_days?: number | null
           avatar_url?: string | null
           business_name?: string | null
           contractor_license?: string | null
@@ -1143,6 +1172,19 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          alt_phone_number?: string | null
+          bank_account_holder?: string | null
+          bank_account_number?: string | null
+          bank_branch?: string | null
+          bank_ifsc?: string | null
+          bank_name?: string | null
+          business_email?: string | null
+          quote_terms?: string | null
+          sac_code?: string | null
+          state?: string | null
+          upi_id?: string | null
+          website?: string | null
+          quote_validity_days?: number | null
           avatar_url?: string | null
           business_name?: string | null
           contractor_license?: string | null

@@ -2,7 +2,7 @@ import { can, canSeeSite, filterVisibleSites } from './permissions';
 import { buildOrgCode, initials, resolveWorkspace, type MemberRow, type OrganizationRow } from './workspace';
 
 const org: OrganizationRow = {
-  id: 'org-u1', name: 'Sri Maha Painting Works', org_code: 'ORG-SRIMAHA-123', owner_id: 'u1',
+  id: 'org-u1', name: 'Sri Maha Painting Works', org_code: 'ORG-SRIMAHA-123', org_type: 'contractor', owner_id: 'u1',
   currency: '₹', phone_number: null, address: null, attendance_radius_m: 200, created_at: '2026-01-01', updated_at: '2026-01-01',
 };
 const member = (over: Partial<MemberRow> = {}): MemberRow => ({
