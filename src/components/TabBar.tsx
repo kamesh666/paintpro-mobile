@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { isHiddenTab } from './tabHidden';
+import { useSegments } from 'expo-router';
+import { hidesTabBar, isHiddenTab } from './tabHidden';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -20,6 +21,9 @@ const icons: Record<string, IconName> = {
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const segments = useSegments() as string[];
+  // Inside a project the page has its own action bar (like a shopping app's cart tray).
+  if (hidesTabBar(segments)) return null;
 
   return (
     <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.glass, borderTopColor: colors.line, paddingBottom: Math.max(insets.bottom, 8) }]}>

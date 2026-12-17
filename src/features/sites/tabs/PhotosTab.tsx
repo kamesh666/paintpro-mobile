@@ -12,8 +12,8 @@ import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
-import { Fab, FilterChips, OptionRow } from '@/components/Controls';
-import { Banner, Screen } from '@/components/Chrome';
+import { FilterChips, OptionRow } from '@/components/Controls';
+import { ActionBar, Banner, Screen } from '@/components/Chrome';
 import { EmptyState, SectionTitle } from '@/components/Surfaces';
 import type { PhotoRow, SiteRow } from '../logic';
 import { ListSkeleton } from '@/components/Skeleton';
@@ -62,7 +62,7 @@ export function PhotosTab({ site }: { site: SiteRow }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen contentContainerStyle={{ gap: 14, paddingTop: 12, paddingBottom: 96 }}>
+      <Screen contentContainerStyle={{ gap: 14, paddingTop: 12, paddingBottom: 24 }}>
         {!ready ? (
           <Banner>
             Site photos need the database update (migrations 2 and 3 in supabase/migrations: photo columns, private buckets, storage rules). Until then photos can't be saved.
@@ -95,7 +95,7 @@ export function PhotosTab({ site }: { site: SiteRow }) {
           </View>
         ))}
       </Screen>
-      {can('field.add') && ready ? <Fab label="Take photo" onPress={capture} /> : null}
+      {can('field.add') && ready ? <ActionBar><Button title="Take photo" icon="camera" style={{ flex: 1 }} onPress={capture} /></ActionBar> : null}
 
       <CaptureSheet site={site} uri={captured} onClose={() => setCaptured(null)} />
 

@@ -12,7 +12,7 @@ import type { MeasurementCategory } from '@shared/types';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
-import { Banner, Screen } from '@/components/Chrome';
+import { ActionBar, Banner, Screen } from '@/components/Chrome';
 import { Card, EmptyState, ListGroup, ListRow } from '@/components/Surfaces';
 import { calculateMeasurementTotals, newCategory, parseCategories, quotationHtml, unitLabel } from '../estimate';
 import { CategorySheet, fmtQty as fmt, num } from '../CategorySheet';
@@ -103,10 +103,10 @@ export function EstimateTab({ site }: { site: SiteRow }) {
         </Card>
         {dirty ? <View style={{ paddingHorizontal: 16 }}><Button title="Save estimate" onPress={() => persist(false)} loading={save.isPending} disabled={!online} /></View> : null}
       </Screen>
-      <View style={[styles.foot, { backgroundColor: colors.surface, borderTopColor: colors.line }]}>
+      <ActionBar>
         <Button title="Sync to budget" variant="secondary" style={{ flex: 1 }} disabled={!online || e.final_estimate_total <= 0} onPress={syncBudget} />
         <Button title="Send quotation" icon="share" style={{ flex: 1.3 }} disabled={e.categories.length === 0} onPress={send} />
-      </View>
+      </ActionBar>
       <CategorySheet cat={editing} onClose={() => setEditing(null)} onSave={(c) => { update(c); setEditing(null); }}
         onDelete={(id) => { remove(id); setEditing(null); }} />
       <AiMeasureSheet visible={ai} onClose={() => setAi(false)} onAdd={(c) => { setCats((l) => [...l, ...c]); setDirty(true); }} />
@@ -116,5 +116,4 @@ export function EstimateTab({ site }: { site: SiteRow }) {
 
 const styles = StyleSheet.create({
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingVertical: 9, borderBottomWidth: 1 },
-  foot: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28, borderTopWidth: 1 },
 });

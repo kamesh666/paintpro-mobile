@@ -11,20 +11,21 @@ import { Bar } from '@/components/Bar';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Sheet } from '@/components/Sheet';
-import { Fab, FilterChips, OptionRow } from '@/components/Controls';
-import { Screen } from '@/components/Chrome';
+import { FilterChips, OptionRow } from '@/components/Controls';
+import { ActionBar, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, ListRow } from '@/components/Surfaces';
 import { BILLING, MATERIAL_CATEGORIES, MATERIAL_UNITS, materialStatus, materialSummary, type MaterialRow, type SiteRow } from '../logic';
 import { ListSkeleton } from '@/components/Skeleton';
 
-export function MaterialsTab({ site }: { site: SiteRow }) {
+/** `startAdding`: open the Add material sheet straight away (from the project action bar). */
+export function MaterialsTab({ site, startAdding = false }: { site: SiteRow; startAdding?: boolean }) {
   const { colors } = useTheme();
   const { can } = useRole();
   const ledger = useSiteLedger();
   const claim = useMarkClaimed();
   const { online } = useSync();
   const [filter, setFilter] = useState('all');
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding);
   const [open, setOpen] = useState<MaterialRow | null>(null);
 
   const all = useMemo(() => (ledger.data?.materials ?? []).filter((m) => m.site_id === site.id)
@@ -40,7 +41,7 @@ export function MaterialsTab({ site }: { site: SiteRow }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen contentContainerStyle={{ gap: 14, paddingTop: 12, paddingBottom: 96 }}>
+      <Screen contentContainerStyle={{ gap: 14, paddingTop: 12, paddingBottom: 24 }}>
         <Card padded>
           <View style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -82,7 +83,7 @@ export function MaterialsTab({ site }: { site: SiteRow }) {
           </ListGroup>
         )}
       </Screen>
-      {can('field.add') ? <Fab label="Add material" onPress={() => setAdding(true)} /> : null}
+      {can('field.add') ? <ActionBar><Button title="Add material" icon="plus" style={{ flex: 1 }} onPress={() => setAdding(true)} /></ActionBar> : null}
       <AddMaterialSheet site={site} visible={adding} onClose={() => setAdding(false)} />
       <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.item_name}>
         {open ? (

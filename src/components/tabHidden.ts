@@ -9,3 +9,9 @@ export function isHiddenTab(options: object): boolean {
   const styles = ([] as unknown[]).concat(o.tabBarItemStyle ?? []).flat(Infinity) as ({ display?: string } | null | false)[];
   return styles.some((st) => !!st && st.display === 'none');
 }
+
+/** Screens that show their own bottom action bar instead of the app tab bar: a project's page. */
+export function hidesTabBar(segments: string[]): boolean {
+  const i = segments.indexOf('sites');
+  return i >= 0 && segments[i + 1] === '[id]';
+}

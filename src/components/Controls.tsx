@@ -79,3 +79,25 @@ const styles = StyleSheet.create({
   segItem: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, justifyContent: 'center' },
   opt: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, justifyContent: 'center' },
 });
+
+/** Equal-width segmented control (iOS style): a few top-level sections of one screen. */
+export function Segmented<T extends string>({ options, value, onChange, label }: {
+  options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={label}
+      style={{ flexDirection: 'row', marginHorizontal: 16, padding: 3, borderRadius: radius.control, backgroundColor: colors.wash2 }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={{ flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control - 3,
+              backgroundColor: on ? colors.surface : 'transparent', boxShadow: on ? colors.shadow : undefined }}>
+            <AppText numberOfLines={1} style={{ fontSize: 14, lineHeight: 18, fontFamily: on ? font.semibold : font.medium, color: on ? colors.ink : colors.ink2 }}>{o.label}</AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

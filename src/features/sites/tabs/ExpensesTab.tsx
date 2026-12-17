@@ -13,8 +13,8 @@ import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
-import { Fab, OptionRow } from '@/components/Controls';
-import { Screen } from '@/components/Chrome';
+import { OptionRow } from '@/components/Controls';
+import { ActionBar, Screen } from '@/components/Chrome';
 import { EmptyState, FigureGrid, ListGroup, ListRow } from '@/components/Surfaces';
 import { EXPENSE_CATEGORIES, expenseLabel, type SiteRow } from '../logic';
 import { ListSkeleton } from '@/components/Skeleton';
@@ -31,7 +31,7 @@ export function ExpensesTab({ site }: { site: SiteRow }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen contentContainerStyle={{ gap: 14, paddingTop: 12, paddingBottom: 96 }}>
+      <Screen contentContainerStyle={{ gap: 14, paddingTop: 12, paddingBottom: 24 }}>
         <FigureGrid figures={[{ label: 'All expenses', value: formatINR(total) }, { label: 'This month', value: formatINR(thisMonth) }]} />
         {ledger.isPending ? <ListSkeleton /> : rows.length === 0 ? <EmptyState title="No expenses yet" body="Tea, transport, tools: tap + to add." /> : (
           <ListGroup>
@@ -43,7 +43,7 @@ export function ExpensesTab({ site }: { site: SiteRow }) {
           </ListGroup>
         )}
       </Screen>
-      {can('field.add') ? <Fab label="Add expense" onPress={() => setAdding(true)} /> : null}
+      {can('field.add') ? <ActionBar><Button title="Add expense" icon="plus" style={{ flex: 1 }} onPress={() => setAdding(true)} /></ActionBar> : null}
       <AddExpenseSheet site={site} visible={adding} onClose={() => setAdding(false)} />
     </View>
   );

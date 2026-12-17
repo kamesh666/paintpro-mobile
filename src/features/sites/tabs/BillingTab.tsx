@@ -13,7 +13,7 @@ import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Sheet } from '@/components/Sheet';
 import { OptionRow } from '@/components/Controls';
-import { Banner, Screen } from '@/components/Chrome';
+import { ActionBar, Banner, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
 import { billingTotals, billingWeeks, invoiceHtml, isAdvance, noteText, paymentNote, receiptHtml } from '../billing';
 import type { ClientPaymentRow, SiteRow } from '../logic';
@@ -136,10 +136,10 @@ export function BillingTab({ site }: { site: SiteRow }) {
         </View>
       </Screen>
 
-      <View style={[styles.foot, { backgroundColor: colors.surface, borderTopColor: colors.line }]}>
+      <ActionBar>
         <Button title="Invoice PDF" variant="secondary" style={{ flex: 1 }} onPress={invoice} />
         <Button title="Record payment" style={{ flex: 1.3 }} onPress={startRecording} />
-      </View>
+      </ActionBar>
 
       <Sheet visible={recording} onClose={() => setRecording(false)} title="Payment from client">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
@@ -178,5 +178,4 @@ export function BillingTab({ site }: { site: SiteRow }) {
 
 const styles = StyleSheet.create({
   fig: { flex: 1, paddingHorizontal: 12, paddingVertical: 12 },
-  foot: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28, borderTopWidth: 1 },
 });
