@@ -78,7 +78,8 @@ export function useServerFeatures() {
     queryFn: async () => {
       const cols = await db.from('site_photos').select('stage_category').limit(1);
       const store = await supabase.storage.from('site-photos').list(ws.orgId, { limit: 1 });
-      return { photoColumns: !cols.error, storage: !store.error };
+      const loc = await db.from('sites').select('latitude').limit(1);
+      return { photoColumns: !cols.error, storage: !store.error, siteLocation: !loc.error };
     },
   });
 }
@@ -107,12 +108,13 @@ export function useCreateSite() {
     mutationFn: async (input: {
       site_name: string; client_name: string; address: string; site_type: 'Contract' | 'Labour-Based';
       total_budget: number; client_rate_per_shift: number | null; start_date: string; presetId: string | null;
+      location?: SiteLocationInput;
     }) => {
       const id = newId('site');
       const now = new Date().toISOString();
-      const { presetId, ...fields } = input;
+      const { presetId, location, ...fields } = input;
       const { error } = await supabase.from('sites').insert({
-        ...fields, id, org_id: ws.orgId, user_id: owner(ws), status: 'Ongoing', address: fields.address || null, created_at: now, updated_at: now,
+        ...fields, ...locationColumns(location), id, org_id: ws.orgId, user_id: owner(ws), status: 'Ongoing', address: fields.address || null, created_at: now, updated_at: now,
       });
       if (error) throw error;
       const preset = presetId ? COMPOSITE_WORK_PRESETS.find((p) => p.id === presetId) : null;
@@ -133,6 +135,15 @@ export function useCreateSite() {
   });
 }
 
+/** undefined = leave the location columns alone (e.g. the database doesn't have them yet); null = clear. */
+export type SiteLocationInput = { lat: number; lng: number; accuracy: number | null } | null | undefined;
+function locationColumns(l: SiteLocationInput) {
+  if (l === undefined) return {};
+  return l
+    ? { latitude: l.lat, longitude: l.lng, location_accuracy_m: l.accuracy, location_updated_at: new Date().toISOString() }
+    : { latitude: null, longitude: null, location_accuracy_m: null, location_updated_at: null };
+}
+
 export type SiteEdit = {
   site_name: string; client_name: string; address: string | null; site_type: 'Contract' | 'Labour-Based'; status: 'Ongoing' | 'On Hold' | 'Completed';
   total_budget: number; client_rate_per_shift: number | null; start_date: string; end_date: string | null; notes: string | null;
@@ -143,8 +154,8 @@ export function useUpdateSite() {
   const ws = useWorkspace();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...fields }: SiteEdit & { id: string }) => {
-      const { error } = await supabase.from('sites').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', id);
+    mutationFn: async ({ id, location, ...fields }: SiteEdit & { id: string; location?: SiteLocationInput }) => {
+      const { error } = await supabase.from('sites').update({ ...fields, ...locationColumns(location), updated_at: new Date().toISOString() }).eq('id', id);
       if (error) throw error;
     },
     onSuccess: () => {

@@ -3,7 +3,8 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } f
 import { Redirect, router } from 'expo-router';
 import { format } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
-import { useCreateSite } from '@/data/repositories/siteRepos';
+import { useCreateSite, useServerFeatures } from '@/data/repositories/siteRepos';
+import { SiteLocationField, type SiteLocation } from '@/features/sites/SiteLocationField';
 import { useSync } from '@/data/SyncProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -23,6 +24,9 @@ export default function NewSiteScreen() {
   const { colors } = useTheme();
   const { online } = useSync();
   const create = useCreateSite();
+  const features = useServerFeatures();
+  const canLocate = features.data?.siteLocation === true;
+  const [location, setLocation] = useState<SiteLocation | null>(null);
   const [name, setName] = useState('');
   const [client, setClient] = useState('');
   const [address, setAddress] = useState('');
@@ -49,6 +53,7 @@ export default function NewSiteScreen() {
     create.mutate({
       site_name: name.trim(), client_name: client.trim(), address: address.trim(), site_type: type,
       total_budget: b, client_rate_per_shift: r, start_date: start, presetId: stages ? preset : null,
+      location: canLocate && location ? location : undefined,
     }, {
       onSuccess: (id) => router.replace({ pathname: '/sites/[id]', params: { id } }),
       onError: (e) => toast.error("Couldn't create the site", (e as Error).message),
@@ -75,6 +80,7 @@ export default function NewSiteScreen() {
         <Field label="Site name" value={name} onChangeText={setName} />
         <Field label="Client" value={client} onChangeText={setClient} />
         <Field label="Address" value={address} onChangeText={setAddress} />
+        <SiteLocationField value={location} onChange={setLocation} disabledReason={features.data?.siteLocation === false ? "Needs a one-time database update before locations can be saved." : null} />
         <View style={{ gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel="Site type">
           <AppText variant="label">Site type</AppText>
           <View style={{ flexDirection: 'row', gap: 8 }}>

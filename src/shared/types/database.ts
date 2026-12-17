@@ -1509,6 +1509,10 @@ export type Database = {
           created_at: string
           end_date: string | null
           id: string
+          latitude: number | null
+          location_accuracy_m: number | null
+          location_updated_at: string | null
+          longitude: number | null
           notes: string | null
           org_id: string | null
           site_name: string
@@ -1526,6 +1530,10 @@ export type Database = {
           created_at?: string
           end_date?: string | null
           id: string
+          latitude?: number | null
+          location_accuracy_m?: number | null
+          location_updated_at?: string | null
+          longitude?: number | null
           notes?: string | null
           org_id?: string | null
           site_name: string
@@ -1543,6 +1551,10 @@ export type Database = {
           created_at?: string
           end_date?: string | null
           id?: string
+          latitude?: number | null
+          location_accuracy_m?: number | null
+          location_updated_at?: string | null
+          longitude?: number | null
           notes?: string | null
           org_id?: string | null
           site_name?: string
