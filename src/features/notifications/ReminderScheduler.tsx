@@ -1,9 +1,11 @@
 import { useEffect, useMemo } from 'react';
 import { router, type Href } from 'expo-router';
-import * as Notifications from 'expo-notifications';
+import { notifications } from './native';
 import { useAlertInput, useNow } from './useAlerts';
 import { planReminders } from './reminderPlan';
 import { applyPlan, getPermission, safeUrl, useReminderPrefs } from './reminders';
+
+const Notifications = notifications();
 
 /**
  * Mounted once inside the signed-in app. Keeps the next 7 days of phone reminders in step with
@@ -32,13 +34,19 @@ export function ReminderScheduler() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 
-  const last = Notifications.useLastNotificationResponse();
+  return Notifications ? <OpenTapped /> : null;
+}
+
+
+/** Opens the screen a tapped reminder points to. Only mounted when the build has notifications. */
+function OpenTapped() {
+  const N = Notifications!;
+  const last = N.useLastNotificationResponse();
   useEffect(() => {
-    if (!last || last.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    if (!last || last.actionIdentifier !== N.DEFAULT_ACTION_IDENTIFIER) return;
     const url = safeUrl(last.notification.request.content.data?.url);
     if (url) router.push(url as Href);
-    Notifications.clearLastNotificationResponseAsync().catch(() => {});
-  }, [last]);
-
+    N.clearLastNotificationResponseAsync().catch(() => {});
+  }, [last, N]);
   return null;
 }

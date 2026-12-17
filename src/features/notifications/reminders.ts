@@ -1,42 +1,54 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import { notifications, notificationsAvailable } from './native';
 import Storage from '@/data/kvStore';
 import { DEFAULT_PREFS, type PlannedReminder, type ReminderPrefs } from './reminderPlan';
 
 const CHANNEL = 'reminders';
 
+export { notificationsAvailable };
+
 // Show reminders while the app is open too.
-Notifications.setNotificationHandler({
+notifications()?.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
+
+/** Throws when this build has no notification support; callers already catch. */
+function N() {
+  const n = notifications();
+  if (!n) throw new Error('This version of the app can’t send reminders. Install the latest build.');
+  return n;
+}
 
 /** Android shows no permission prompt until a channel exists, so make it first. */
 async function ensureChannel() {
   if (Platform.OS !== 'android') return;
+  const Notifications = N();
   await Notifications.setNotificationChannelAsync(CHANNEL, {
     name: 'Reminders', description: 'Attendance, end-of-day summary and weekly pay',
-    // Exported through nested `export *` that the import plugin can't follow.
-    // eslint-disable-next-line import/namespace
     importance: Notifications.AndroidImportance.HIGH,
   });
 }
 
-export type PermissionState = 'granted' | 'denied' | 'undetermined';
+export type PermissionState = 'granted' | 'denied' | 'undetermined' | 'unavailable';
 
 export async function getPermission(): Promise<PermissionState> {
-  const p = await Notifications.getPermissionsAsync();
+  if (!notificationsAvailable) return 'unavailable';
+  const p = await N().getPermissionsAsync();
   return p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied';
 }
 
 export async function requestPermission(): Promise<PermissionState> {
+  if (!notificationsAvailable) return 'unavailable';
   await ensureChannel();
-  const p = await Notifications.requestPermissionsAsync();
+  const p = await N().requestPermissionsAsync();
   return p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied';
 }
 
 /** Replace every scheduled reminder with this plan. The app only schedules reminders, so clearing all is safe. */
 export async function applyPlan(plan: PlannedReminder[]) {
+  const Notifications = notifications();
+  if (!Notifications) return;
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (plan.length === 0) return;
   await ensureChannel();

@@ -38,7 +38,9 @@ export function PhoneReminders() {
     <View style={{ gap: 8 }}>
       <AppText variant="section" tone="ink3" style={{ paddingHorizontal: 20 }}>Phone reminders</AppText>
       <Card padded style={{ gap: 4 }}>
-        {perm === 'denied' ? (
+        {perm === 'unavailable' ? (
+          <AppText variant="caption">This version of the app can’t send phone reminders. Install the latest version of PaintPro to turn them on.</AppText>
+        ) : perm === 'denied' ? (
           <>
             <AppText variant="caption">Notifications are turned off for PaintPro in your phone settings.</AppText>
             <Button title="Open phone settings" variant="secondary" compact onPress={() => Linking.openSettings()} />
