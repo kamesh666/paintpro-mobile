@@ -18,6 +18,7 @@ import { barTone } from '@/features/sites/logic';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useAlerts } from '@/features/notifications/useAlerts';
+import { TodayJobCard } from '@/features/today/TodayJobCard';
 import { font, gradient } from '@/theme/tokens';
 import { ListSkeleton, Skeleton } from '@/components/Skeleton';
 
@@ -120,6 +121,8 @@ export default function TodayScreen() {
         <View style={[styles.dot, { backgroundColor: off ? colors.warn : colors.ok }]} />
         <AppText variant="label" style={{ flex: 1, color: off ? colors.chipWarnFg : colors.chipOkFg }}>{syncText}</AppText>
       </Pressable>
+
+      <TodayJobCard />
 
       {data.isError && !data.data ? (
         <EmptyState title="Couldn't load today's figures" body="Connect once to load your data. After that it opens offline." />
