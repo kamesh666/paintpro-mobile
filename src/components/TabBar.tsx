@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSegments } from 'expo-router';
+import { hidesTabBar, isHiddenTab } from './tabHidden';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -19,14 +21,15 @@ const icons: Record<string, IconName> = {
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const segments = useSegments() as string[];
+  // Inside a project the page has its own action bar (like a shopping app's cart tray).
+  if (hidesTabBar(segments)) return null;
 
   return (
     <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.glass, borderTopColor: colors.line, paddingBottom: Math.max(insets.bottom, 8) }]}>
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
-        // expo-router turns href: null into `hidden: true`.
-        const hidden = (options as { hidden?: boolean }).hidden === true;
-        if (hidden) return null;
+        if (isHiddenTab(options)) return null;
         const focused = state.index === index;
         const name = route.name.split('/')[0];
         const label = typeof options.title === 'string' ? options.title : name;

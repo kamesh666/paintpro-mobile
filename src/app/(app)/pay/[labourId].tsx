@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { addDays, format, parseISO } from 'date-fns';
-import { useRole, useWorkspace } from '@/auth/AuthProvider';
+import { useRole } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { useBankDetails } from '@/data/repositories/peopleRepos';
 import { newPaymentId, shareHtmlAsPdf, useDisburse } from '@/data/repositories/payRepos';
 import { useSites } from '@/data/repositories/sitesRepo';
@@ -23,14 +24,18 @@ import { Card, Chip, EmptyState, ListGroup, SectionTitle } from '@/components/Su
 import { payStatus } from '@/features/pay/logic';
 import { salarySlipHtml } from '@/features/pay/slip';
 import { usePayWeek } from '@/features/pay/usePayWeek';
+import { ScreenSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
+import { DAY_LABEL, leaveDays, weekDays } from '@/features/pay/weekDays';
 
 const MODES = ['Cash', 'GPay', 'PhonePe'] as const;
 const shiftLabel = (n: number) => (n === 0.5 ? '½' : n === 1.5 ? '1½' : String(n));
 
 /** Worker statement — the "Worker statement" artboard, with the "Pay a painter" sheet. */
 export default function WorkerStatementScreen() {
+  const toast = useToast();
   const { labourId, week } = useLocalSearchParams<{ labourId: string; week: string }>();
-  const ws = useWorkspace();
+  const biz = useBusiness();
   const { can } = useRole();
   const { colors } = useTheme();
   const { online } = useSync();
@@ -48,11 +53,12 @@ export default function WorkerStatementScreen() {
   const s = pw.overview?.statements.find((x) => x.labour.id === labourId);
 
   if (!can('payroll.view')) return <Redirect href="/today" />;
-  if (!s) return <Screen><NavBar transparent /><EmptyState title={pw.query.isPending ? 'Loading…' : 'Not found'} /></Screen>;
+  if (!s) return <Screen><NavBar transparent />{pw.query.isPending ? <ScreenSkeleton /> : <EmptyState title="Not found" />}</Screen>;
 
   const status = payStatus(s);
   const due = Math.max(0, s.totalPayableAmount - s.amountPaid);
-  const days = [...s.weekAttendance].sort((a, b) => a.date.localeCompare(b.date));
+  const days = weekDays(week, s.weekAttendance, format(new Date(), 'yyyy-MM-dd'), s.labour.joined_date);
+  const leaves = leaveDays(days);
   const weekAdv = s.unsettledAdvances.filter((a) => a.date >= week);
   const olderAdv = s.unsettledAdvances.filter((a) => a.date < week);
   const payNow = Number(amount.replace(/[,₹\s]/g, ''));
@@ -72,16 +78,16 @@ export default function WorkerStatementScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setPaying(null);
         const rest = r?.remaining_pending_balance ?? leftAfter;
-        Alert.alert('Payment recorded', `${formatINR(payNow)} to ${s.labour.name} by ${mode}.${rest > 0 ? ` ${formatINR(rest)} moves to next week.` : ''}`);
+        toast.ok(`Paid ${formatINR(payNow)} to ${s.labour.name}`, { body: `By ${mode}.${rest > 0 ? ` ${formatINR(rest)} moves to next week.` : ''}` });
       },
-      onError: (e) => Alert.alert("Couldn't record the payment", `${(e as Error).message}\n\nNothing was saved twice. Check your connection and try again.`),
+      onError: (e) => toast.error("Couldn't record the payment", `${(e as Error).message}\n\nNothing was saved twice. Check your connection and try again.`),
     });
   };
 
   const slip = () => shareHtmlAsPdf(salarySlipHtml(s, {
-    business: ws.org?.name ?? ws.displayName, gstin: ws.profile?.gstin ?? ws.profile?.gst_number, phone: ws.org?.phone_number ?? ws.profile?.phone_number,
+    business: biz,
     siteName: (id) => (id ? siteName.get(id) ?? 'Site' : 'Casual work'), weekLabel: formatWeekLabel(week, end),
-  }), `Salary slip · ${s.labour.name}`).catch((e) => Alert.alert("Couldn't make the slip", (e as Error).message));
+  }), `Salary slip · ${s.labour.name}`).catch((e) => toast.error("Couldn't make the slip", (e as Error).message));
 
   const kv = (k: string, v: string, tone?: 'ok') => (
     <View style={[styles.kv, { borderBottomColor: colors.rowLine }]}>
@@ -104,17 +110,23 @@ export default function WorkerStatementScreen() {
         </View>
 
         <View style={{ gap: 8 }}>
-          <SectionTitle title={`Days worked · ${s.totalShiftsWorked} shifts`} />
-          {days.length === 0 ? <AppText variant="caption" style={{ paddingHorizontal: 16 }}>No attendance this week.</AppText> : (
+          <SectionTitle title={`Days worked · ${s.totalShiftsWorked} shifts${leaves ? ` · ${leaves} leave` : ''}`} />
+          {days.length === 0 ? <AppText variant="caption" style={{ paddingHorizontal: 16 }}>This week hasn’t started yet.</AppText> : (
             <ListGroup>
-              {days.map((a) => (
+              {days.flatMap((d) => d.status === 'worked' ? d.rows.map((a, i) => (
                 <View key={a.id} style={styles.dayRow}>
-                  <AppText variant="caption" style={{ width: 64 }}>{format(parseISO(a.date), 'EEE d')}</AppText>
+                  <AppText variant="caption" style={{ width: 64 }}>{i === 0 ? format(parseISO(d.date), 'EEE d') : ''}</AppText>
                   <AppText variant="bodyMedium" numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>{a.is_casual_work ? 'Casual work' : siteName.get(a.site_id ?? '') ?? 'Site'}</AppText>
                   <AppText numeric tone="ink2" style={{ width: 30, fontFamily: font.semibold }}>{shiftLabel(Number(a.shift_count))}</AppText>
                   <AppText numeric style={{ width: 72, textAlign: 'right', fontFamily: font.semibold }}>{formatINR(Number(a.wage_for_day))}</AppText>
                 </View>
-              ))}
+              )) : [(
+                <View key={d.date} style={styles.dayRow} accessibilityLabel={`${format(parseISO(d.date), 'EEEE d')}: ${DAY_LABEL[d.status]}`}>
+                  <AppText variant="caption" style={{ width: 64 }}>{format(parseISO(d.date), 'EEE d')}</AppText>
+                  <AppText variant="bodyMedium" tone={d.status === 'leave' ? 'warn' : 'ink3'} style={{ flex: 1, fontSize: 14 }}>{DAY_LABEL[d.status]}</AppText>
+                  <AppText numeric tone="ink3" style={{ width: 72, textAlign: 'right' }}>—</AppText>
+                </View>
+              )])}
             </ListGroup>
           )}
         </View>

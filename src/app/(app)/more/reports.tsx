@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
+import type { Business } from '@/features/business/business';
 import { can } from '@/auth/permissions';
 import { useTodayData } from '@/data/repositories/fieldRepos';
 import { useSiteLedger } from '@/data/repositories/siteRepos';
@@ -19,6 +21,7 @@ import {
   REPORTS, casualWork, materialOverrun, painterBalances, painterWeekly, paymentModes, reportCsv, reportHtml, siteProfit, wagesByMonth,
   type ReportData, type ReportId, type ReportSpec,
 } from '@/features/reports/logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const rs = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const short = (n: number) => (n >= 100000 ? `${(n / 100000).toFixed(1)}L` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
@@ -26,6 +29,7 @@ const short = (n: number) => (n >= 100000 ? `${(n / 100000).toFixed(1)}L` : n >=
 /** Reports — the "Reports" artboard. Contractor only (profitability.view). */
 export default function Reports() {
   const ws = useWorkspace();
+  const biz = useBusiness();
   const { colors } = useTheme();
   const today = useTodayData();
   const ledger = useSiteLedger();
@@ -74,7 +78,7 @@ export default function Reports() {
         <Segmented label="Financial year" value={String(fy)} onChange={(v) => setFy(Number(v))}
           options={[thisFy - 1, thisFy].map((y) => ({ value: String(y), label: `FY ${y}-${String(y + 1).slice(2)}` }))} />
 
-        {!data ? (today.isError || ledger.isError ? <Banner>Couldn't load. Pull down to try again.</Banner> : <EmptyState title="Loading…" />) : (
+        {!data ? (today.isError || ledger.isError ? <Banner>Couldn't load. Pull down to try again.</Banner> : <ListSkeleton figures={2} />) : (
           <>
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -110,7 +114,7 @@ export default function Reports() {
       </ScrollView>
 
       <Sheet visible={!!spec} onClose={() => setOpen(null)} title={spec?.title}>
-        {spec ? <ReportPreview spec={spec} business={ws.org?.name ?? 'PaintPro'}
+        {spec ? <ReportPreview spec={spec} business={biz}
           week={open === 'painter-weekly' ? { label: formatWeekLabel(week.monday, week.sunday), prev: () => setWeek(getPreviousWeek(week.monday)), next: () => setWeek(getNextWeek(week.monday)) } : undefined} /> : null}
       </Sheet>
     </View>
@@ -121,7 +125,7 @@ function Legend({ color, text }: { color: string; text: string }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: color }} /><AppText variant="caption">{text}</AppText></View>;
 }
 
-function ReportPreview({ spec, business, week }: { spec: ReportSpec; business: string; week?: { label: string; prev: () => void; next: () => void } }) {
+function ReportPreview({ spec, business, week }: { spec: ReportSpec; business: Business; week?: { label: string; prev: () => void; next: () => void } }) {
   const { colors } = useTheme();
   const [busy, setBusy] = useState<'pdf' | 'csv' | null>(null);
   const [err, setErr] = useState<string | null>(null);

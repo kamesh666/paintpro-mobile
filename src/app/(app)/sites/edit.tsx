@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useRole } from '@/auth/AuthProvider';
-import { useUpdateSite, type SiteEdit } from '@/data/repositories/siteRepos';
+import { useServerFeatures, useUpdateSite, type SiteEdit } from '@/data/repositories/siteRepos';
+import { SiteLocationField, type SiteLocation } from '@/features/sites/SiteLocationField';
+import { siteLatLng } from '@/features/sites/location';
 import { useSites } from '@/data/repositories/sitesRepo';
 import { useSync } from '@/data/SyncProvider';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -13,6 +15,8 @@ import { Banner, ModalBar } from '@/components/Chrome';
 import { FilterChips } from '@/components/Controls';
 import { EmptyState } from '@/components/Surfaces';
 import type { SiteRow } from '@/features/sites/logic';
+import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const money = (s: string) => Number(s.replace(/[,₹\s]/g, ''));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,14 +28,21 @@ export default function EditSiteScreen() {
   const sites = useSites();
   const site = sites.data?.find((s) => s.id === id);
   if (!can('sites.manage')) return <Redirect href="/sites" />;
-  if (!site) return <View style={{ flex: 1 }}><ModalBar title="Edit project" onCancel={() => router.back()} /><EmptyState title={sites.isPending ? 'Loading…' : 'Project not found'} /></View>;
+  if (!site) return <View style={{ flex: 1 }}><ModalBar title="Edit project" onCancel={() => router.back()} />{sites.isPending ? <View style={{ paddingTop: 12 }}><ListSkeleton rows={6} /></View> : <EmptyState title="Project not found" />}</View>;
   return <EditForm site={site} />;
 }
 
 function EditForm({ site }: { site: SiteRow }) {
+  const toast = useToast();
   const { colors } = useTheme();
   const { online } = useSync();
   const update = useUpdateSite();
+  const features = useServerFeatures();
+  const canLocate = features.data?.siteLocation === true;
+  const [location, setLocation] = useState<SiteLocation | null>(() => {
+    const p = siteLatLng(site);
+    return p ? { ...p, accuracy: site.location_accuracy_m ?? null } : null;
+  });
   const [name, setName] = useState(site.site_name);
   const [client, setClient] = useState(site.client_name);
   const [address, setAddress] = useState(site.address ?? '');
@@ -60,9 +71,10 @@ function EditForm({ site }: { site: SiteRow }) {
       id: site.id, site_name: name.trim(), client_name: client.trim(), address: address.trim() || null, site_type: type, status,
       total_budget: b, client_rate_per_shift: type === 'Labour-Based' ? r : null, start_date: start,
       end_date: end.trim() || null, notes: notes.trim() || null,
+      location: canLocate ? location : undefined,
     }, {
       onSuccess: () => router.back(),
-      onError: (e) => Alert.alert("Couldn't save the project", (e as Error).message),
+      onError: (e) => toast.error("Couldn't save the project", (e as Error).message),
     });
   };
 
@@ -94,6 +106,7 @@ function EditForm({ site }: { site: SiteRow }) {
         <Field label="Project name" value={name} onChangeText={setName} />
         <Field label="Client" value={client} onChangeText={setClient} />
         <Field label="Address" value={address} onChangeText={setAddress} />
+        <SiteLocationField value={location} onChange={setLocation} disabledReason={features.data?.siteLocation === false ? "Needs a one-time database update before locations can be saved." : null} />
         <View style={{ gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel="Project type">
           <AppText variant="label">Project type</AppText>
           <View style={{ flexDirection: 'row', gap: 8 }}>

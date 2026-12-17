@@ -10,6 +10,7 @@ import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { ToastProvider } from '@/components/Toast';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { queryClient, queryPersister } from '@/data/queryClient';
@@ -61,8 +62,10 @@ export default function RootLayout() {
         <PersistQueryClientProvider client={queryClient} persistOptions={{ persister: queryPersister, maxAge: 7 * 24 * 60 * 60 * 1000 }}>
           <AuthProvider>
             <SyncGate>
-              {/* If the fonts fail to load, carry on with the system font rather than a blank screen. */}
-              <RootNavigator fontsReady={fontsLoaded || Boolean(fontError)} />
+              <ToastProvider>
+                {/* If the fonts fail to load, carry on with the system font rather than a blank screen. */}
+                <RootNavigator fontsReady={fontsLoaded || Boolean(fontError)} />
+              </ToastProvider>
             </SyncGate>
           </AuthProvider>
         </PersistQueryClientProvider>

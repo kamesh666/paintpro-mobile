@@ -23,7 +23,7 @@ describe('calculateMeasurementTotals (port of web)', () => {
   it('quotation lists work with amounts', () => {
     const html = quotationHtml({ site_name: 'Kumar', client_name: 'Mr K' } as SiteRow, calculateMeasurementTotals({ categories: cats, tax_percent: 0 }), { name: 'Sri Maha' }, 'Q-1');
     expect(html).toContain('Interior');
-    expect(html).toContain('Quote total');
+    expect(html).toContain('Grand total');
   });
 });
 

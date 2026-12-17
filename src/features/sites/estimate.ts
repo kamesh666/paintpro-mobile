@@ -6,6 +6,7 @@ import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
 import type { MeasurementCategory, MeasurementItem } from '@shared/types';
 import type { Database } from '@shared/types/database';
 import { light } from '@/theme/tokens';
+import { DEFAULT_EXTRAS, amountInWords, businessFooterHtml, businessHeaderHtml, esc, mergeBusiness, paymentDetailsHtml, pdfBaseCss, type Business } from '@/features/business/business';
 import type { SiteRow } from './logic';
 
 export type EstimateRow = Database['public']['Tables']['site_measurements']['Row'];
@@ -56,36 +57,60 @@ export function newCategory(name: string, id: string): MeasurementCategory {
   return { id, name, rate_per_sqft: 0, rate_unit: 'sqft', mode: 'summary', specification: '', summary_area_sqft: 0, multiplier_factor: 1, items: [], total_sqft: 0, subtotal_amount: 0 };
 }
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const n = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 /** Who the quote is for: a site row, or a client typed into a standalone estimate. */
 export type QuoteFor = Pick<SiteRow, 'client_name' | 'site_name'> & { address?: string | null; phone?: string | null };
 
-export function quotationHtml(site: QuoteFor, e: Estimate, biz: { name: string; gstin?: string | null; phone?: string | null; address?: string | null; tagline?: string | null }, quoteNo: string) {
-  const rows = e.categories.filter((c) => c.total_sqft > 0 || c.subtotal_amount > 0).map((c) => `
-    <tr><td><b>${esc(c.name)}</b>${c.specification ? `<div class="sub">${esc(c.specification)}</div>` : ''}</td>
-    <td class="r">${esc(n(c.total_sqft))} ${esc(unitLabel(c))}</td><td class="r">${esc(formatINR(c.rate_per_sqft))}</td><td class="r">${esc(formatINR(c.subtotal_amount))}</td></tr>`).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Quotation</title><style>
-  @page { margin: 18mm 14mm; } body { font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; color: ${light.ink}; font-size: 12pt; }
-  .hd { display: flex; justify-content: space-between; border-bottom: 2px solid ${light.acc}; padding-bottom: 8px; }
-  h1 { font-size: 20pt; margin: 0; } .sub { color: ${light.ink3}; font-size: 10pt; } h2 { font-size: 13pt; margin: 18px 0 6px; color: ${light.ink2}; }
-  table { width: 100%; border-collapse: collapse; } td, th { padding: 7px 4px; border-bottom: 1px solid ${light.line}; text-align: left; vertical-align: top; }
-  th { font-size: 10pt; color: ${light.ink3}; } .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .tot td { font-weight: 700; font-size: 14pt; border-top: 2px solid ${light.ink}; border-bottom: 0; }
+/**
+ * Quotation PDF in the usual Indian format: business header (name, mobile, email, GSTIN, PAN),
+ * quote no., date and validity, client, itemised work with SAC, totals with CGST/SGST,
+ * amount in words, bank/UPI details, terms, and a signature block.
+ */
+export function quotationHtml(site: QuoteFor, e: Estimate, bizIn: Partial<Business> & { name: string }, quoteNo: string, date = new Date()) {
+  const biz: Business = { ...mergeBusiness(null, null, {}, '', bizIn.name), ...bizIn, bank: { ...DEFAULT_EXTRAS.bank, ...(bizIn.bank ?? {}) } };
+  const fmtDate = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const valid = new Date(date.getTime() + biz.validityDays * 86400000);
+  const items = e.categories.filter((c) => c.total_sqft > 0 || c.subtotal_amount > 0);
+  const rows = items.map((c, i) => `
+    <tr><td class="r" style="width:24px">${i + 1}</td><td><b>${esc(c.name)}</b>${c.specification ? `<div class="sub">${esc(c.specification)}</div>` : ''}</td>
+    <td>${esc(biz.sac)}</td><td class="r">${esc(n(c.total_sqft))} ${esc(unitLabel(c))}</td><td class="r">${esc(formatINR(c.rate_per_sqft))}</td><td class="r">${esc(formatINR(c.subtotal_amount))}</td></tr>`).join('');
+  const taxable = Math.max(0, e.gross_amount - e.discount_amount);
+  const half = e.tax_amount / 2;
+  const terms = biz.terms.split('\n').map((t) => t.trim()).filter(Boolean);
+  const line = (k: string, v: string, cls = '') => `<tr class="${cls}"><td>${esc(k)}</td><td class="r">${esc(v)}</td></tr>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Quotation ${esc(quoteNo)}</title><style>${pdfBaseCss}
+  .two { display: flex; gap: 18px; } .two > div { flex: 1; }
+  .box { border: 1px solid ${light.line}; border-radius: 8px; padding: 10px 12px; }
+  .words { margin-top: 6px; font-size: 10pt; color: ${light.ink2}; }
+  ol { margin: 4px 0 0 18px; padding: 0; color: ${light.ink2}; font-size: 9.5pt; line-height: 1.5; }
+  .sign { margin-top: 28px; text-align: right; } .sign .line { margin-top: 42px; border-top: 1px solid ${light.ink3}; display: inline-block; min-width: 200px; padding-top: 4px; font-size: 9.5pt; color: ${light.ink2}; }
   </style></head><body>
-  <div class="hd"><div><h1>${esc(biz.name)}</h1><div class="sub">${biz.tagline ? `${esc(biz.tagline)}<br>` : ''}${biz.gstin ? `GSTIN ${esc(biz.gstin)} · ` : ''}${esc(biz.phone ?? '')}<br>${esc(biz.address ?? '')}</div></div>
-  <div style="text-align:right"><div style="font-weight:700;font-size:14pt">Quotation</div><div class="sub">${esc(quoteNo)}<br>${esc(new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}</div></div></div>
-  <h2>For</h2><div style="font-weight:700">${esc(site.client_name)}</div><div class="sub">${[site.site_name, site.address, site.phone].filter(Boolean).map(esc).join(' · ')}</div>
+  ${businessHeaderHtml(biz, { title: 'Quotation', lines: [['Quote no.', quoteNo], ['Date', fmtDate(date)], ['Valid till', fmtDate(valid)]] })}
+  <div class="two" style="margin-top:14px">
+    <div class="box"><div class="sub">QUOTATION FOR</div><div style="font-weight:700;font-size:12pt;margin-top:2px">${esc(site.client_name)}</div>
+      <div class="sub" style="margin-top:2px">${[site.site_name, site.address, site.phone && `Ph ${site.phone}`].filter(Boolean).map(esc).join('<br>')}</div></div>
+    <div class="box"><div class="sub">PREPARED BY</div><div style="font-weight:700;font-size:12pt;margin-top:2px">${esc(biz.owner || biz.name)}</div>
+      <div class="sub" style="margin-top:2px">${[biz.phone && `Ph ${biz.phone}`, biz.email].filter(Boolean).map(esc).join('<br>')}</div></div>
+  </div>
   <h2>Work and rates</h2>
-  <table><tr><th>Work</th><th class="r">Area</th><th class="r">Rate</th><th class="r">Amount</th></tr>${rows}</table>
-  <table style="margin-top:10px">
-    <tr><td>Total area</td><td class="r">${esc(n(e.total_area_sqft))} sq ft</td></tr>
-    <tr><td>Gross</td><td class="r">${esc(formatINR(e.gross_amount))}</td></tr>
-    ${e.discount_amount ? `<tr><td>Discount</td><td class="r">− ${esc(formatINR(e.discount_amount))}</td></tr>` : ''}
-    ${e.tax_percent ? `<tr><td>GST ${esc(e.tax_percent)}%</td><td class="r">${esc(formatINR(e.tax_amount))}</td></tr>` : ''}
-    <tr class="tot"><td>Quote total</td><td class="r">${esc(formatINR(e.final_estimate_total))}</td></tr>
-  </table>
-  <p class="sub" style="margin-top:24px">Rates include labour${e.tax_percent ? ' and GST as shown' : ''}. Valid for 30 days.</p>
+  <table><tr><th class="r">#</th><th>Description of work</th><th>SAC</th><th class="r">Area / Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>${rows}</table>
+  <div class="two" style="margin-top:12px">
+    <div>
+      <div class="sub">Total area: <b>${esc(n(e.total_area_sqft))} sq ft</b></div>
+      <div class="words"><b>Amount in words:</b> ${esc(amountInWords(e.final_estimate_total))}</div>
+    </div>
+    <div><table>
+      ${line('Sub total', formatINR(e.gross_amount))}
+      ${e.discount_amount ? line('Discount', `− ${formatINR(e.discount_amount)}`) : ''}
+      ${e.tax_percent ? line('Taxable value', formatINR(taxable)) : ''}
+      ${e.tax_percent ? line(`CGST ${n(e.tax_percent / 2)}%`, formatINR(Math.floor(half))) + line(`SGST ${n(e.tax_percent / 2)}%`, formatINR(Math.ceil(half))) : ''}
+      ${line('Grand total', formatINR(e.final_estimate_total), 'tot')}
+    </table></div>
+  </div>
+  ${paymentDetailsHtml(biz)}
+  ${terms.length ? `<h2>Terms and conditions</h2><ol>${terms.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
+  <div class="sign"><div class="sub">For <b>${esc(biz.name)}</b></div><div class="line">Authorised signatory</div></div>
+  ${businessFooterHtml(biz)}
   </body></html>`;
 }

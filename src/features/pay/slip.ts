@@ -1,8 +1,10 @@
 import type { WorkerWeeklyStatement } from '@shared/types/payroll';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
+import { format } from 'date-fns';
 import { light } from '@/theme/tokens';
+import { DAY_LABEL, leaveDays, weekDays } from './weekDays';
+import { asBusiness, businessFooterHtml, businessHeaderHtml, esc, pdfBaseCss, type BusinessInput } from '@/features/business/business';
 
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /**
@@ -10,30 +12,27 @@ const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-
  * Same figures as the statement screen (shared payroll calculator).
  */
 export function salarySlipHtml(s: WorkerWeeklyStatement, ctx: {
-  business: string; gstin?: string | null; phone?: string | null; siteName: (id?: string | null) => string; weekLabel: string;
+  business: BusinessInput; siteName: (id?: string | null) => string; weekLabel: string;
+  /** For which days count as leave yet (default: now). */
+  today?: string;
 }): string {
-  const rows = [...s.weekAttendance].sort((a, b) => a.date.localeCompare(b.date)).map((a) => `
+  const days = weekDays(s.weekStartDate, s.weekAttendance, ctx.today ?? format(new Date(), 'yyyy-MM-dd'), s.labour.joined_date);
+  const leaves = leaveDays(days);
+  const rows = days.map((d) => d.status === 'worked' ? d.rows.map((a) => `
     <tr><td>${esc(day(a.date))}</td><td>${esc(a.is_casual_work ? 'Casual work' : ctx.siteName(a.site_id))}</td>
-    <td class="r">${esc(a.shift_count)}</td><td class="r">${esc(formatINR(Number(a.wage_for_day)))}</td></tr>`).join('');
+    <td class="r">${esc(a.shift_count)}</td><td class="r">${esc(formatINR(Number(a.wage_for_day)))}</td></tr>`).join('')
+    : `<tr><td>${esc(day(d.date))}</td><td class="sub"${d.status === 'leave' ? ' style="color:#B25000;font-weight:600"' : ''}>${esc(DAY_LABEL[d.status])}</td><td class="r sub">—</td><td class="r sub">—</td></tr>`).join('');
   const line = (k: string, v: string, cls = '') => `<tr class="${cls}"><td>${esc(k)}</td><td class="r">${esc(v)}</td></tr>`;
   const left = Math.max(0, s.totalPayableAmount - s.amountPaid);
+  const biz = asBusiness(ctx.business);
 
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Salary slip</title><style>
-  @page { margin: 18mm 14mm; }
-  body { font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; color: ${light.ink}; font-size: 12pt; }
-  .hd { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${light.acc}; padding-bottom: 8px; }
-  h1 { font-size: 20pt; margin: 0; } .sub { color: ${light.ink3}; font-size: 10.5pt; }
-  h2 { font-size: 13pt; margin: 18px 0 6px; color: ${light.ink2}; }
-  table { width: 100%; border-collapse: collapse; } td, th { padding: 6px 4px; border-bottom: 1px solid ${light.line}; text-align: left; }
-  th { font-size: 10pt; color: ${light.ink3}; font-weight: 600; } .r { text-align: right; font-variant-numeric: tabular-nums; }
-  .tot td { font-weight: 700; font-size: 13pt; border-top: 2px solid ${light.ink}; border-bottom: 0; }
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Salary slip</title><style>${pdfBaseCss}
   .who { margin-top: 14px; display: flex; justify-content: space-between; }
   .foot { margin-top: 28px; color: ${light.ink3}; font-size: 9.5pt; }
   </style></head><body>
-  <div class="hd"><div><h1>${esc(ctx.business)}</h1><div class="sub">${ctx.gstin ? `GSTIN ${esc(ctx.gstin)} · ` : ''}${esc(ctx.phone ?? '')}</div></div>
-  <div style="text-align:right"><div style="font-weight:700">Salary slip</div><div class="sub">${esc(ctx.weekLabel)}</div></div></div>
+  ${businessHeaderHtml(biz, { title: 'Salary slip', lines: [['Week', ctx.weekLabel]] })}
   <div class="who"><div><div style="font-weight:700;font-size:14pt">${esc(s.labour.name)}</div><div class="sub">${esc(s.labour.role)} · ${esc(formatINR(s.labour.daily_wage))} a shift</div></div>
-  <div class="sub" style="text-align:right">${esc(s.totalDaysWorked)} days · ${esc(s.totalShiftsWorked)} shifts</div></div>
+  <div class="sub" style="text-align:right">${esc(s.totalDaysWorked)} ${s.totalDaysWorked === 1 ? 'day' : 'days'} · ${esc(s.totalShiftsWorked)} shifts${leaves ? ` · ${leaves} leave` : ''}</div></div>
   <h2>Days worked</h2>
   <table><tr><th>Day</th><th>Site</th><th class="r">Shifts</th><th class="r">Wage</th></tr>${rows || '<tr><td colspan="4" class="sub">No attendance this week</td></tr>'}</table>
   <h2>Pay</h2>
@@ -47,6 +46,7 @@ export function salarySlipHtml(s: WorkerWeeklyStatement, ctx: {
     ${line('Balance moving to next week', formatINR(left))}
     ${s.advanceCarriedForward ? line('Advance still to recover', formatINR(s.advanceCarriedForward)) : ''}
   </table>
-  <div class="foot">Generated by PaintPro on ${esc(new Date().toLocaleString('en-IN'))}.</div>
+  <div class="foot">Generated on ${esc(new Date().toLocaleString('en-IN'))}.</div>
+  ${businessFooterHtml(biz)}
   </body></html>`;
 }

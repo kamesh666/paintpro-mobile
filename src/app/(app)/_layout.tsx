@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { useRole } from '@/auth/AuthProvider';
 import { TabBar } from '@/components/TabBar';
 import { useTheme } from '@/theme/ThemeProvider';
+import { ReminderScheduler } from '@/features/notifications/ReminderScheduler';
 
 // Today is the home tab: the app opens on it and Android back returns to it.
 export const unstable_settings = { anchor: 'today' };
@@ -16,6 +17,8 @@ export default function AppTabs() {
   const showPay = can('payroll.view');
 
   return (
+    <>
+    <ReminderScheduler />
     <Tabs
       backBehavior="initialRoute"
       tabBar={(props) => <TabBar {...props} />}
@@ -27,6 +30,11 @@ export default function AppTabs() {
       <Tabs.Screen name="pay" options={{ title: 'Pay', href: showPay ? undefined : null }} />
       <Tabs.Screen name="crew" options={{ title: 'Crew', href: showPay ? null : undefined }} />
       <Tabs.Screen name="more" options={{ title: 'More' }} />
+      {/* Opened from the bell on Today; not a tab. */}
+      <Tabs.Screen name="notifications" options={{ title: 'Notifications', href: null }} />
+      {/* Opened from the search bar on Today; not a tab. */}
+      <Tabs.Screen name="search" options={{ title: 'Search', href: null }} />
     </Tabs>
+    </>
   );
 }

@@ -6,12 +6,13 @@ import { queryClient } from '@/data/queryClient';
 import { clearLocalData } from '@/data/db';
 import { buildOrgCode, orgIdFor, resolveWorkspace, type Workspace } from './workspace';
 import { can as roleCan, type Capability } from './permissions';
+import type { BusinessSetupFull } from '@/features/auth/signup';
 
 type Status = 'loading' | 'signedOut' | 'needsSetup' | 'ready';
 
 type Result = { ok: true } | { ok: false; error: string };
 
-export type BusinessSetup = { fullName: string; businessName: string; phone: string };
+export type BusinessSetup = BusinessSetupFull;
 
 type AuthValue = {
   status: Status;
@@ -117,17 +118,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const name = setup.businessName.trim() || `${setup.fullName.trim()} Painting Solutions`;
     const now = new Date().toISOString();
 
+    const currency = setup.currency || '₹';
+    const orgCode = buildOrgCode(setup.fullName || name);
+    const nul = (v?: string | null) => (v && v.trim()) || null;
+    const yard = nul(setup.yard);
+    const address = yard ?? nul([setup.city, setup.yard].filter(Boolean).join(', '));
+
+    // Same records the web's sign-up makes, so the account looks the same on both.
     const org = await supabase.from('organizations').upsert({
-      id: orgId, name, org_code: buildOrgCode(setup.fullName || name), owner_id: uid,
-      currency: '₹', phone_number: setup.phone || null, created_at: now, updated_at: now,
+      id: orgId, name, org_code: orgCode, owner_id: uid, org_type: setup.orgType ?? 'contractor',
+      currency, phone_number: nul(setup.phone), address, created_at: now, updated_at: now,
     }, { onConflict: 'id' });
     if (org.error) return fail(org.error);
 
     const prof = await supabase.from('profiles').upsert({
-      id: uid, full_name: setup.fullName.trim(), business_name: name, phone_number: setup.phone || null,
-      role: 'Contractor', org_id: orgId, org_name: name, currency: '₹', created_at: now, updated_at: now,
+      id: uid, full_name: setup.fullName.trim(), business_name: name, phone_number: nul(setup.phone),
+      role: 'Contractor', org_id: orgId, org_name: name, org_code: orgCode, currency,
+      trade_specialization: nul(setup.tradeSpecialization), primary_operating_hub: nul(setup.city),
+      gstin: nul(setup.gstin), gst_number: nul(setup.gstin), contractor_license: nul(setup.license),
+      depot_address: yard, address, created_at: now, updated_at: now,
     }, { onConflict: 'id' });
     if (prof.error) return fail(prof.error);
+
+    // The trade picked at sign-up becomes the business's trade (as on the web). Not fatal.
+    if (setup.tradeCode) {
+      const db = supabase as unknown as { from: (t: string) => { upsert: (v: object, o: object) => PromiseLike<unknown> } };
+      await Promise.resolve(db.from('org_trades').upsert({ org_id: orgId, trade_code: setup.tradeCode }, { onConflict: 'org_id,trade_code', ignoreDuplicates: true })).catch(() => {});
+    }
 
     await resolve(s);
     return { ok: true };
@@ -149,7 +166,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
-        options: { data: { full_name: setup.fullName, business_name: setup.businessName, phone_number: setup.phone } },
+        // Kept on the login too, so "Set up your business" can finish after the email is confirmed.
+        options: { data: {
+          full_name: setup.fullName, business_name: setup.businessName, phone_number: setup.phone,
+          org_type: setup.orgType, trade_code: setup.tradeCode, trade_specialization: setup.tradeSpecialization,
+          primary_operating_hub: setup.city, gstin: setup.gstin, contractor_license: setup.license, depot_address: setup.yard, currency: setup.currency,
+        } },
       });
       if (error) return fail(error);
       if (data.user && data.user.identities?.length === 0) {

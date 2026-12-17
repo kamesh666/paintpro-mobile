@@ -23,11 +23,16 @@ import {
   activePainters, buildDrafts, calcWage, copyInto, isDirty, setCustomWage, setDefaultPlace, setNotes, setShift, setSite, setStage, summary,
   type Drafts, type LabourRow, type Shift, type Target,
 } from '@/features/attendance/register';
+import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
+import { useRecordCheckin } from '@/data/repositories/checkinRepos';
+import { fmtDistance } from '@/features/sites/location';
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd');
 const fmtShifts = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
 export default function AttendanceScreen() {
+  const toast = useToast();
   const ws = useWorkspace();
   const { colors } = useTheme();
   const sync = useSync();
@@ -43,6 +48,7 @@ export default function AttendanceScreen() {
   const crew = useCrewDay(date);
   const yesterday = useAttendanceDay(iso(subDays(day, 1)));
   const save = useSaveAttendanceDay(date);
+  const recordCheckin = useRecordCheckin();
 
   const ledger = useSiteLedger();
   const ongoing = useMemo(() => (sites.data ?? []).filter((s) => s.status === 'Ongoing'), [sites.data]);
@@ -127,11 +133,16 @@ export default function AttendanceScreen() {
     try {
       const r = await save.mutateAsync(drafts);
       editing.current = false;
+      // Where it was marked from: in the background, so saving never waits on GPS.
+      recordCheckin(date, r.ops.flatMap((o) => (o.op === 'upsert' ? [o.row] : []))).then((res) => {
+        const away = res?.find((c) => c.status === 'away');
+        if (away) toast.info(`Marked ${fmtDistance(away.distance_m ?? 0)} from ${away.siteName}`, 'Saved. Your location is shared with the contractor.');
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       if (r.queuedWhileOffline) setOfflineSheet(totals);
       else setNotice(r.ops.length ? `Saved ${format(day, 'EEEE')}.` : 'Nothing changed.');
     } catch (e) {
-      Alert.alert("Couldn't save", e instanceof Error ? e.message : 'Try again.');
+      toast.error("Couldn't save", e instanceof Error ? e.message : 'Try again.');
     }
   };
 
@@ -202,7 +213,7 @@ export default function AttendanceScreen() {
       {notice ? <View style={{ paddingBottom: 8 }}><Banner>{notice}</Banner></View> : null}
 
       {loading && !labours.data ? (
-        <EmptyState title="Loading painters…" />
+        <ListSkeleton rows={7} label="Loading painters" />
       ) : loadError && !labours.data ? (
         <EmptyState title="Couldn't load painters" body="You're offline and nothing is saved on this phone yet. Connect once to load the list." />
       ) : painters.length === 0 ? (
@@ -338,6 +349,7 @@ function RowSheet({ labour, drafts, onClose, onWage, onNotes }: {
   labour: LabourRow | null; drafts: Drafts; onClose: () => void;
   onWage: (id: string, wage: number | null, daily: number) => void; onNotes: (id: string, notes: string) => void;
 }) {
+  const toast = useToast();
   const d = labour ? drafts[labour.id] : null;
   const [wage, setWage] = useState('');
   const [notes, setNotesText] = useState('');
@@ -352,7 +364,7 @@ function RowSheet({ labour, drafts, onClose, onWage, onNotes }: {
   const standard = calcWage(labour.daily_wage, d.shift || 1);
   const apply = () => {
     const n = wage.trim() === '' ? null : Number(wage);
-    if (n !== null && (!Number.isFinite(n) || n < 0)) return Alert.alert('Enter a valid amount');
+    if (n !== null && (!Number.isFinite(n) || n < 0)) return toast.error('Enter a valid amount');
     onWage(labour.id, n, labour.daily_wage);
     onNotes(labour.id, notes);
     onClose();

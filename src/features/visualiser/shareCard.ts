@@ -5,23 +5,35 @@ import { RECOLOUR_SKSL, paintUniform, usedColours, type Painted, type Room } fro
 import { roomImages } from './roomAssets';
 
 /** Business details printed at the top of the card. Empty fields are skipped. */
-export interface CardBusiness { name: string; services?: string | null; tagline?: string | null; phone?: string | null; address?: string | null; logoUrl?: string | null }
+export interface CardBusiness { name: string; services?: string | null; tagline?: string | null; phone?: string | null; email?: string | null; gstin?: string | null; address?: string | null; logoUrl?: string | null }
 
 const W = 1080;
 const PAD = 56;
 const effect = Skia.RuntimeEffect.Make(RECOLOUR_SKSL);
 
-async function loadImage(source: number | string): Promise<SkImage | null> {
-  const uri = typeof source === 'string' ? source : RNImage.resolveAssetSource(source)?.uri;
-  if (!uri) return null;
-  const data = await Skia.Data.fromURI(uri);
-  return Skia.Image.MakeImageFromEncoded(data);
+/** Rejects with `what` in the message if `p` takes longer than `ms`, so a stuck load can't hang Share. */
+export function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`Timed out ${what}.`)), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
 }
 
+async function loadImage(source: number | string, ms: number, what: string): Promise<SkImage> {
+  const uri = typeof source === 'string' ? source : RNImage.resolveAssetSource(source)?.uri;
+  if (!uri) throw new Error(`Could not find ${what}.`);
+  const data = await withTimeout(Skia.Data.fromURI(uri), ms, `loading ${what}`);
+  const img = Skia.Image.MakeImageFromEncoded(data);
+  if (!img) throw new Error(`Could not read ${what}.`);
+  return img;
+}
+
+/** Let React paint ("Making…") before the heavy drawing starts. */
+const nextFrame = () => new Promise<void>((r) => setTimeout(r, 16));
+
 /** The painted room at the photo's own resolution, with the same shader as the on-screen canvas. */
-export async function renderRoom(room: Room, painted: Painted): Promise<SkImage> {
-  const photo = await loadImage(roomImages[`${room.id}/${room.base}`]);
-  if (!photo) throw new Error('Could not load the room photo.');
+export async function renderRoom(room: Room, painted: Painted, loadedPhoto?: SkImage | null): Promise<SkImage> {
+  const photo = loadedPhoto ?? await loadImage(roomImages[`${room.id}/${room.base}`], 10000, 'the room photo');
   const pw = photo.width();
   const ph = photo.height();
   const surface = Skia.Surface.MakeOffscreen(pw, ph);
@@ -33,8 +45,7 @@ export async function renderRoom(room: Room, painted: Painted): Promise<SkImage>
     for (const s of room.surfaces) {
       const p = painted[s.id];
       if (!p) continue;
-      const mask = await loadImage(roomImages[`${room.id}/${s.mask}`]);
-      if (!mask) continue;
+      const mask = await loadImage(roomImages[`${room.id}/${s.mask}`], 10000, `the ${s.name.toLowerCase()} mask`);
       const fit = Skia.Matrix().scale(pw / mask.width(), ph / mask.height());
       const maskShader = mask.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None, fit);
       const paint = Skia.Paint();
@@ -67,9 +78,12 @@ const stroke = (color: string, w: number) => { const p = fill(color); p.setStyle
  * Share card for the client: business header, the painted room, then each colour used
  * with brand, name, code and hex. Returns a JPEG file's bytes ready to write.
  */
-export async function renderShareCard(room: Room, painted: Painted, biz: CardBusiness, date: Date): Promise<Uint8Array> {
-  const roomImg = await renderRoom(room, painted);
-  const logo = biz.logoUrl ? await loadImage(biz.logoUrl).catch(() => null) : null;
+export async function renderShareCard(room: Room, painted: Painted, biz: CardBusiness, date: Date, loadedPhoto?: SkImage | null): Promise<Uint8Array> {
+  await nextFrame();
+  const roomImg = await renderRoom(room, painted, loadedPhoto);
+  // The logo comes over the internet: skip it rather than wait.
+  const logo = biz.logoUrl && /^https?:\/\//.test(biz.logoUrl)
+    ? await loadImage(biz.logoUrl, 4000, 'your logo').catch(() => null) : null;
   const inner = W - PAD * 2;
 
   // Header
@@ -79,8 +93,8 @@ export async function renderShareCard(room: Room, painted: Painted, biz: CardBus
   const name = para([{ text: biz.name || 'PaintPro', size: 46, weight: FontWeight.Bold }], textW, 2);
   const lines = [biz.services, biz.tagline].filter(Boolean).join(' · ');
   const sub = lines ? para([{ text: lines, size: 28, color: light.ink2 }], textW, 2) : null;
-  const contact = [biz.phone, biz.address].filter(Boolean).join('  ·  ');
-  const contactP = contact ? para([{ text: contact, size: 26, color: light.ink3 }], textW, 2) : null;
+  const contact = [[biz.phone, biz.email].filter(Boolean).join('  ·  '), biz.address, biz.gstin ? `GSTIN ${biz.gstin}` : null].filter(Boolean).join('\n');
+  const contactP = contact ? para([{ text: contact, size: 26, color: light.ink3 }], textW, 4) : null;
   const headText = name.getHeight() + (sub ? 6 + sub.getHeight() : 0) + (contactP ? 6 + contactP.getHeight() : 0);
   const headH = PAD + Math.max(LOGO, headText) + PAD;
 

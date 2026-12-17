@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { useEstimate, useSaveEstimate } from '@/data/repositories/phase3Repos';
 import { shareHtmlAsPdf } from '@/data/repositories/payRepos';
 import { useSync } from '@/data/SyncProvider';
@@ -12,17 +12,20 @@ import type { MeasurementCategory } from '@shared/types';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
-import { Banner, Screen } from '@/components/Chrome';
+import { ActionBar, Banner, Screen } from '@/components/Chrome';
 import { Card, EmptyState, ListGroup, ListRow } from '@/components/Surfaces';
 import { calculateMeasurementTotals, newCategory, parseCategories, quotationHtml, unitLabel } from '../estimate';
 import { CategorySheet, fmtQty as fmt, num } from '../CategorySheet';
 import type { SiteRow } from '../logic';
 import { AiMeasureSheet } from '../AiMeasureSheet';
+import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 
 /** Estimate — the "Site estimate" artboard: work → area × rate, discount, GST, quote. */
 export function EstimateTab({ site }: { site: SiteRow }) {
-  const ws = useWorkspace();
+  const toast = useToast();
+  const biz = useBusiness();
   const { colors } = useTheme();
   const { online } = useSync();
   const q = useEstimate(site.id);
@@ -44,24 +47,22 @@ export function EstimateTab({ site }: { site: SiteRow }) {
   const e = useMemo(() => calculateMeasurementTotals({ categories: cats, discount_amount: num(discount), tax_percent: num(tax) }), [cats, discount, tax]);
 
   const persist = (syncBudget = false) => save.mutate({ existing: q.data ?? null, categories: e.categories, discount: e.discount_amount, tax: e.tax_percent, syncBudget }, {
-    onSuccess: () => { setDirty(false); if (syncBudget) Alert.alert('Budget updated', `Site budget is now ${formatINR(e.final_estimate_total)}.`); },
-    onError: (err) => Alert.alert("Couldn't save the estimate", (err as Error).message),
+    onSuccess: () => { setDirty(false); if (syncBudget) toast.ok('Budget updated', { body: `Site budget is now ${formatINR(e.final_estimate_total)}.` }); },
+    onError: (err) => toast.error("Couldn't save the estimate", (err as Error).message),
   });
 
   const syncBudget = () => Alert.alert('Use this as the site budget?',
     `The site budget changes from ${formatINR(Number(site.total_budget || 0))} to ${formatINR(e.final_estimate_total)}. Budget-used % and profit use the new figure.`,
     [{ text: 'Cancel', style: 'cancel' }, { text: 'Update budget', onPress: () => persist(true) }]);
 
-  const send = () => shareHtmlAsPdf(quotationHtml(site, e, {
-    name: ws.org?.name ?? ws.displayName, gstin: ws.profile?.gstin ?? ws.profile?.gst_number, phone: ws.org?.phone_number, address: ws.org?.address, tagline: ws.profile?.tagline,
-  }, `Q-${site.site_name.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`), `Quotation · ${site.site_name}`)
-    .catch((err) => Alert.alert("Couldn't make the quotation", (err as Error).message));
+  const send = () => shareHtmlAsPdf(quotationHtml(site, e, biz, `Q-${site.site_name.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`), `Quotation · ${site.site_name}`)
+    .catch((err) => toast.error("Couldn't make the quotation", (err as Error).message));
 
   const update = (c: MeasurementCategory) => { setCats((list) => list.map((x) => (x.id === c.id ? c : x))); setDirty(true); };
   const remove = (id: string) => { setCats((list) => list.filter((x) => x.id !== id)); setDirty(true); };
   const add = () => { const c = newCategory('New work', newId('cat')); setCats((l) => [...l, c]); setDirty(true); setEditing(c); };
 
-  if (q.isPending) return <EmptyState title="Loading…" />;
+  if (q.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
 
   const kv = (k: string, v: string, bold = false) => (
     <View style={[styles.kv, { borderBottomColor: colors.rowLine }]}>
@@ -104,10 +105,10 @@ export function EstimateTab({ site }: { site: SiteRow }) {
         </Card>
         {dirty ? <View style={{ paddingHorizontal: 16 }}><Button title="Save estimate" onPress={() => persist(false)} loading={save.isPending} disabled={!online} /></View> : null}
       </Screen>
-      <View style={[styles.foot, { backgroundColor: colors.surface, borderTopColor: colors.line }]}>
+      <ActionBar>
         <Button title="Sync to budget" variant="secondary" style={{ flex: 1 }} disabled={!online || e.final_estimate_total <= 0} onPress={syncBudget} />
         <Button title="Send quotation" icon="share" style={{ flex: 1.3 }} disabled={e.categories.length === 0} onPress={send} />
-      </View>
+      </ActionBar>
       <CategorySheet cat={editing} onClose={() => setEditing(null)} onSave={(c) => { update(c); setEditing(null); }}
         onDelete={(id) => { remove(id); setEditing(null); }} />
       <AiMeasureSheet visible={ai} onClose={() => setAi(false)} onAdd={(c) => { setCats((l) => [...l, ...c]); setDirty(true); }} />
@@ -117,5 +118,4 @@ export function EstimateTab({ site }: { site: SiteRow }) {
 
 const styles = StyleSheet.create({
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingVertical: 9, borderBottomWidth: 1 },
-  foot: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28, borderTopWidth: 1 },
 });

@@ -9,6 +9,7 @@ import { useWorkspace } from '@/auth/AuthProvider';
 import { COMPOSITE_WORK_PRESETS, generateAllocatedStages } from '@shared/lib/calculators/stage-allocator';
 import type { SiteConditionType } from '@shared/types';
 import type { ClientPaymentRow, ExpenseRow, MaterialRow, PhotoRow, SiteRow, StageRow, TradePlanRow } from '@/features/sites/logic';
+import { undoQueued } from '@/data/undo';
 
 const db = supabase as unknown as { from: (t: string) => any };
 
@@ -77,7 +78,9 @@ export function useServerFeatures() {
     queryFn: async () => {
       const cols = await db.from('site_photos').select('stage_category').limit(1);
       const store = await supabase.storage.from('site-photos').list(ws.orgId, { limit: 1 });
-      return { photoColumns: !cols.error, storage: !store.error };
+      const loc = await db.from('sites').select('latitude').limit(1);
+      const chk = await db.from('attendance_checkins').select('id').limit(1);
+      return { photoColumns: !cols.error, storage: !store.error, siteLocation: !loc.error, checkins: !chk.error };
     },
   });
 }
@@ -106,12 +109,13 @@ export function useCreateSite() {
     mutationFn: async (input: {
       site_name: string; client_name: string; address: string; site_type: 'Contract' | 'Labour-Based';
       total_budget: number; client_rate_per_shift: number | null; start_date: string; presetId: string | null;
+      location?: SiteLocationInput;
     }) => {
       const id = newId('site');
       const now = new Date().toISOString();
-      const { presetId, ...fields } = input;
+      const { presetId, location, ...fields } = input;
       const { error } = await supabase.from('sites').insert({
-        ...fields, id, org_id: ws.orgId, user_id: owner(ws), status: 'Ongoing', address: fields.address || null, created_at: now, updated_at: now,
+        ...fields, ...locationColumns(location), id, org_id: ws.orgId, user_id: owner(ws), status: 'Ongoing', address: fields.address || null, created_at: now, updated_at: now,
       });
       if (error) throw error;
       const preset = presetId ? COMPOSITE_WORK_PRESETS.find((p) => p.id === presetId) : null;
@@ -132,6 +136,15 @@ export function useCreateSite() {
   });
 }
 
+/** undefined = leave the location columns alone (e.g. the database doesn't have them yet); null = clear. */
+export type SiteLocationInput = { lat: number; lng: number; accuracy: number | null } | null | undefined;
+function locationColumns(l: SiteLocationInput) {
+  if (l === undefined) return {};
+  return l
+    ? { latitude: l.lat, longitude: l.lng, location_accuracy_m: l.accuracy, location_updated_at: new Date().toISOString() }
+    : { latitude: null, longitude: null, location_accuracy_m: null, location_updated_at: null };
+}
+
 export type SiteEdit = {
   site_name: string; client_name: string; address: string | null; site_type: 'Contract' | 'Labour-Based'; status: 'Ongoing' | 'On Hold' | 'Completed';
   total_budget: number; client_rate_per_shift: number | null; start_date: string; end_date: string | null; notes: string | null;
@@ -142,8 +155,8 @@ export function useUpdateSite() {
   const ws = useWorkspace();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...fields }: SiteEdit & { id: string }) => {
-      const { error } = await supabase.from('sites').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', id);
+    mutationFn: async ({ id, location, ...fields }: SiteEdit & { id: string; location?: SiteLocationInput }) => {
+      const { error } = await supabase.from('sites').update({ ...fields, ...locationColumns(location), updated_at: new Date().toISOString() }).eq('id', id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -162,9 +175,13 @@ export function useAddMaterial() {
     mutationFn: async (m: Omit<MaterialRow, 'id' | 'org_id' | 'user_id' | 'created_at' | 'reimbursement_date' | 'reimbursement_ref' | 'is_reimbursed'>) => {
       const row = { ...m, id: newId('mat'), org_id: ws.orgId, user_id: owner(ws), is_reimbursed: false,
         reimbursement_date: null, reimbursement_ref: null, created_at: new Date().toISOString() } as MaterialRow;
-      await sync.queue({ entity: 'materials', op: 'upsert', payload: row as unknown as Record<string, unknown> });
+      const item = await sync.queue({ entity: 'materials', op: 'upsert', payload: row as unknown as Record<string, unknown> });
       patch((l) => ({ ...l, materials: [...l.materials, row] }));
-      return { offline: !sync.online };
+      const undo = async () => {
+        await undoQueued(sync, 'materials', row.id, item.id);
+        patch((l) => ({ ...l, materials: l.materials.filter((x) => x.id !== row.id) }));
+      };
+      return { offline: !sync.online, undo };
     },
   });
 }
@@ -183,9 +200,13 @@ export function useAddExpense() {
       const file = receiptUri
         ? { uri: await compressPhoto(receiptUri), bucket: 'site-expense-receipts', path: `${ws.orgId}/${e.site_id}/${id}.jpg`, field: 'receipt_photo_url', store: 'public' as const }
         : null;
-      await sync.queue({ entity: 'site_expenses', op: 'upsert', payload: row as unknown as Record<string, unknown>, file });
+      const item = await sync.queue({ entity: 'site_expenses', op: 'upsert', payload: row as unknown as Record<string, unknown>, file });
       patch((l) => ({ ...l, expenses: [...l.expenses, { ...row, receipt_photo_url: file?.uri ?? null }] }));
-      return { offline: !sync.online };
+      const undo = async () => {
+        await undoQueued(sync, 'site_expenses', row.id, item.id);
+        patch((l) => ({ ...l, expenses: l.expenses.filter((x) => x.id !== row.id) }));
+      };
+      return { offline: !sync.online, undo };
     },
   });
 }

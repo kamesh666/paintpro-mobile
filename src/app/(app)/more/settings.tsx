@@ -6,10 +6,13 @@ import { formatDistanceToNow } from 'date-fns';
 import { useAuth, useWorkspace } from '@/auth/AuthProvider';
 import { initials } from '@/auth/workspace';
 import { useSync } from '@/data/SyncProvider';
+import { useBusiness } from '@/features/business/useBusiness';
+import { missingDetails } from '@/features/business/business';
 import { supabase } from '@/data/supabase';
 import { qk } from '@/data/queryClient';
 import type { OutboxItem } from '@/data/outbox/types';
 import { useTheme, type ThemePreference } from '@/theme/ThemeProvider';
+import { router } from 'expo-router';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Avatar, Card, Chip, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
@@ -34,6 +37,8 @@ export default function SettingsScreen() {
   const loadFailed = useCallback(async () => setFailedItems(await sync.listFailed()), [sync]);
   useEffect(() => { loadFailed(); }, [loadFailed, sync.failed]);
 
+  const biz = useBusiness();
+  const missing = missingDetails(biz);
   const team = useQuery({
     queryKey: qk.team(ws.orgId),
     enabled: can('team.manage'),
@@ -66,11 +71,23 @@ export default function SettingsScreen() {
 
       <Card>
         <ListRow
-          left={<Avatar label={initials(ws.org?.name ?? ws.displayName)} accent size={48} />}
-          title={ws.org?.name ?? ws.displayName}
+          left={<Avatar label={initials(biz.name || ws.displayName)} accent size={48} />}
+          title={biz.name || ws.displayName}
           subtitle={`${ws.role} · ${ws.email}`}
         />
       </Card>
+
+      {can('business.settings') ? (
+        <View style={{ gap: 8 }}>
+          <SectionTitle title="Business" />
+          <ListGroup>
+            <ListRow title="Business details" chevron onPress={() => router.push('/more/business')}
+              subtitle={missing.length ? `Add ${missing.join(', ')} for your quotations` : [biz.phone, biz.gstin && `GSTIN ${biz.gstin}`].filter(Boolean).join(' · ')}
+              right={missing.length ? <Chip label={`${missing.length} missing`} tone="warn" /> : <Chip label="Complete" tone="ok" />} />
+          </ListGroup>
+          <AppText variant="caption" style={{ paddingHorizontal: 20 }}>Name, mobile, email, GSTIN and bank details printed on every PDF.</AppText>
+        </View>
+      ) : null}
 
       <View style={{ gap: 8 }}>
         <SectionTitle title="Sync" />

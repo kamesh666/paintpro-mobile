@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import {  } from 'react-native';
 import { useWorkspace } from '@/auth/AuthProvider';
 import { fetchBankAccounts, shareTextFile } from '@/data/repositories/payRepos';
 import { generatePayrollCSV, type CsvExportFormat, type CsvFilterScope, type LabourBankDetails } from '@shared/utils/payrollExport';
@@ -9,6 +9,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { OptionRow } from '@/components/Controls';
 import { Sheet } from '@/components/Sheet';
+import { useToast } from '@/components/Toast';
 
 const FORMATS: Record<string, CsvExportFormat> = { 'Bank bulk payout': 'bank_bulk_payout', 'Simple list': 'simple_payout', 'Full reconciliation': 'detailed_reconciliation' };
 const SCOPES: Record<string, CsvFilterScope> = { All: 'all', 'Still to pay': 'pending_only', Paid: 'paid_only' };
@@ -17,6 +18,7 @@ const SCOPES: Record<string, CsvFilterScope> = { All: 'all', 'Still to pay': 'pe
 export function ExportSheet({ visible, onClose, statements, weekStart, weekEnd }: {
   visible: boolean; onClose: () => void; statements: WorkerWeeklyStatement[]; weekStart: string; weekEnd: string;
 }) {
+  const toast = useToast();
   const ws = useWorkspace();
   const [format, setFormat] = useState('Bank bulk payout');
   const [scope, setScope] = useState('Still to pay');
@@ -38,7 +40,7 @@ export function ExportSheet({ visible, onClose, statements, weekStart, weekEnd }
       await shareTextFile(csv, `payroll-${weekStart}-${FORMATS[format]}.csv`, 'text/csv');
       onClose();
     } catch (e) {
-      Alert.alert("Couldn't export", (e as Error).message);
+      toast.error("Couldn't export", (e as Error).message);
     } finally {
       setBusy(false);
     }

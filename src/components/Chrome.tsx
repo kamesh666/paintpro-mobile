@@ -159,3 +159,18 @@ const styles = StyleSheet.create({
   segItem: { flexGrow: 1, paddingHorizontal: 10, minHeight: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   banner: { marginHorizontal: 16, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, flexDirection: 'row', gap: 10, alignItems: 'center' },
 });
+
+/**
+ * Bottom action bar inside a task (project page): replaces the app tab bar there, like a
+ * shopping app's cart tray. Holds the one or two things you most likely want to do next.
+ */
+export function ActionBar({ children }: { children: ReactNode }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 12),
+      borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.line, backgroundColor: colors.surface }}>
+      {children}
+    </View>
+  );
+}

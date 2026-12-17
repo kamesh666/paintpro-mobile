@@ -9,6 +9,7 @@ import { FilterChips } from '@/components/Controls';
 import { NavBar, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, ListRow } from '@/components/Surfaces';
 import { equipmentChip, equipmentSummary, filterEquipment, openTransferFor, whereLine, type EquipFilter } from '@/features/equipment/logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 /** Equipment — the "Equipment" artboard. */
 export default function EquipmentScreen() {
@@ -38,7 +39,7 @@ export default function EquipmentScreen() {
         ...(sum.moving ? [{ value: 'moving' as const, label: `On the way ${sum.moving}` }] : []),
         ...(sum.needsCare ? [{ value: 'care' as const, label: `Needs care ${sum.needsCare}` }] : []),
       ]} />
-      {q.isPending ? <EmptyState title="Loading…" /> : q.isError && !q.data ? <EmptyState title="Couldn't load equipment" body="Connect once to load it." />
+      {q.isPending ? <ListSkeleton /> : q.isError && !q.data ? <EmptyState title="Couldn't load equipment" body="Connect once to load it." />
         : rows.length === 0 ? <EmptyState title="Nothing here" body="Add equipment in the web app; dispatch and checks work here." /> : (
           <ListGroup>
             {rows.map((e) => {

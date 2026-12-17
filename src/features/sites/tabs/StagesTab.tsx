@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { format } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
 import { useSiteLedger, useUpdateRow } from '@/data/repositories/siteRepos';
@@ -16,6 +16,8 @@ import { Screen } from '@/components/Chrome';
 import { EmptyState, FigureGrid, ListGroup } from '@/components/Surfaces';
 import { stageView, type SiteRow, type StageRow } from '../logic';
 import { useSitesWithMoney } from '../useSiteData';
+import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const STATUSES = [
   { value: 'Pending', label: 'Not started' },
@@ -25,6 +27,7 @@ const STATUSES = [
 
 /** Stages — the "Site stages" artboard: target vs used shifts per stage (web burn-down). */
 export function StagesTab({ site }: { site: SiteRow }) {
+  const toast = useToast();
   const { colors } = useTheme();
   const { can } = useRole();
   const ledger = useSiteLedger();
@@ -37,7 +40,7 @@ export function StagesTab({ site }: { site: SiteRow }) {
     ? calculateStageBurnDownMetrics(toWeb<SiteStage>(stages), toWeb<Attendance>(data.attendance.filter((a) => a.site_id === site.id)))
     : null, [stages, data.attendance, site.id]);
 
-  if (ledger.isPending) return <EmptyState title="Loading…" />;
+  if (ledger.isPending) return <View style={{ paddingTop: 12 }}><ListSkeleton figures={2} /></View>;
   if (!summary) {
     return (
       <Screen contentContainerStyle={{ paddingTop: 12 }}>
@@ -49,7 +52,7 @@ export function StagesTab({ site }: { site: SiteRow }) {
   const setStatus = (stage: StageRow, status: string) => {
     setOpen(null);
     update.mutate({ id: stage.id, status, completion_date: status === 'Completed' ? format(new Date(), 'yyyy-MM-dd') : null },
-      { onError: (e) => Alert.alert("Couldn't update", (e as Error).message) });
+      { onError: (e) => toast.error("Couldn't update", (e as Error).message) });
   };
 
   return (

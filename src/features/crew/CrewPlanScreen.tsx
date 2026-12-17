@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { useWorkspace } from '@/auth/AuthProvider';
 import { useLabours } from '@/data/repositories/fieldRepos';
@@ -17,12 +17,15 @@ import { activePainters, type LabourRow } from '@/features/attendance/register';
 import {
   activeLabourIds, buildGrid, copyWeekOps, setCellOps, siteColours, siteLetters, totalsBySite, weekDates,
 } from './logic';
+import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const SHIFTS = [0.5, 1, 1.5, 2] as const;
 const shiftLabel = (n: number) => (n === 0.5 ? '½' : n === 1.5 ? '1½' : String(n));
 
 /** Crew plan — the "Crew plan" artboard: painters × Mon–Sun, a site colour per cell. */
 export function CrewPlanScreen({ withBack }: { withBack?: boolean }) {
+  const toast = useToast();
   const ws = useWorkspace();
   const { colors } = useTheme();
   const [monday, setMonday] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
@@ -57,15 +60,15 @@ export function CrewPlanScreen({ withBack }: { withBack?: boolean }) {
 
   const copyLastWeek = () => {
     const ops = copyWeekOps(rows.filter((r) => prevDates.includes(r.date)), prevDates, thisWeek, dates, active, crewCtx(ws));
-    if (ops.length === 0) return Alert.alert('Nothing to copy', 'Last week has no plan, or every painter is already planned this week.');
-    save.mutate(ops, { onError: (e) => Alert.alert("Couldn't copy", (e as Error).message) });
+    if (ops.length === 0) return toast.info('Nothing to copy', 'Last week has no plan, or every painter is already planned this week.');
+    save.mutate(ops, { onError: (e) => toast.error("Couldn't copy", (e as Error).message) });
   };
 
   const choose = (choice: { siteId: string; shift: number } | null) => {
     if (!cell) return;
     const ops = setCellOps(thisWeek, cell.labour.id, cell.date, choice, crewCtx(ws));
     setCell(null);
-    save.mutate(ops, { onError: (e) => Alert.alert("Couldn't save", (e as Error).message) });
+    save.mutate(ops, { onError: (e) => toast.error("Couldn't save", (e as Error).message) });
   };
 
   const current = cell ? grid.get(cell.labour.id)?.[dates.indexOf(cell.date)] ?? null : null;
@@ -105,7 +108,7 @@ export function CrewPlanScreen({ withBack }: { withBack?: boolean }) {
         </ScrollView>
       ) : null}
 
-      {labours.isPending || crew.isPending ? <EmptyState title="Loading plan…" />
+      {labours.isPending || crew.isPending ? <ListSkeleton rows={6} label="Loading plan" />
         : painters.length === 0 ? <EmptyState title="No painters yet" />
         : (
           <ScrollView style={{ flex: 1, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line }}>

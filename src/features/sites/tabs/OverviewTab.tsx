@@ -14,6 +14,7 @@ import { Screen } from '@/components/Chrome';
 import { Card, Chip, FigureGrid, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
 import { barTone, latestFeed, weeklyShifts, type SiteRow } from '../logic';
 import { useSitesWithMoney } from '../useSiteData';
+import { SiteLocationCard } from '../SiteLocationCard';
 
 const dayLabel = (d: string) => { const p = parseISO(d); return isToday(p) ? 'Today' : isYesterday(p) ? 'Yest.' : format(p, 'd MMM'); };
 
@@ -36,6 +37,7 @@ export function OverviewTab({ site }: { site: SiteRow }) {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={data.isRefetching} onRefresh={data.refetch} />} contentContainerStyle={{ gap: 16, paddingTop: 12, paddingBottom: 32 }}>
+      <SiteLocationCard site={site} />
       {m && m.budget > 0 ? (
         <Card>
           <View style={{ padding: 16, paddingBottom: 8, gap: 8 }}>

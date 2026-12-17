@@ -3,7 +3,7 @@ import { FlatList, Image as RNImage, Pressable, ScrollView, StyleSheet, View, us
 import { useLocalSearchParams } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { Canvas, Fill, Image as SkImage, ImageShader, Shader, Skia, useImage, type SkImage as SkImageT } from '@shopify/react-native-skia';
+import { Canvas, Fill, Image as SkImage, ImageFormat, ImageShader, Shader, Skia, useCanvasRef, useImage, type SkImage as SkImageT } from '@shopify/react-native-skia';
 import { useTheme } from '@/theme/ThemeProvider';
 import { font, radius } from '@/theme/tokens';
 import { AppText } from '@/components/AppText';
@@ -15,10 +15,11 @@ import { ListGroup, ListRow } from '@/components/Surfaces';
 import { useSites } from '@/data/repositories/sitesRepo';
 import { useAddPhoto, useServerFeatures } from '@/data/repositories/siteRepos';
 import { useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { can } from '@/auth/permissions';
 import { ROOMS, RECOLOUR_SKSL, paintList, paintUniform, surfaceAt, type PaintChoice, type Painted, type Room } from '@/features/visualiser/logic';
 import { roomImages } from '@/features/visualiser/roomAssets';
-import { renderShareCard } from '@/features/visualiser/shareCard';
+import { renderShareCard, withTimeout } from '@/features/visualiser/shareCard';
 import { loadBrandCatalogue, searchCatalogue, type BrandColour } from '@shared/services/brandColourCatalogue';
 
 const effect = Skia.RuntimeEffect.Make(RECOLOUR_SKSL);
@@ -44,7 +45,8 @@ export default function Visualiser() {
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const ws = useWorkspace();
+  const biz = useBusiness();
+  const canvas = useCanvasRef();
   const photo = useImage(roomImages[`${room.id}/${room.base}`]);
 
   const w = width - 32;
@@ -60,18 +62,31 @@ export default function Visualiser() {
   const paint = (c: PaintChoice) => { setPainted((p) => ({ ...p, [active]: c })); setNote(null); };
   const activeSurface = room.surfaces.find((s) => s.id === active);
 
-  // The client-ready picture: business header, painted room, colours used (brand, name, code, hex).
-  const snapshot = async () => {
-    const bytes = await renderShareCard(room, painted, {
-      name: ws.profile?.business_name || ws.org?.name || ws.displayName,
-      services: ws.profile?.trade_specialization, tagline: ws.profile?.tagline,
-      phone: ws.org?.phone_number || ws.profile?.phone_number, address: ws.org?.address || ws.profile?.address,
-      logoUrl: ws.profile?.logo_url,
-    }, new Date());
-    const file = new File(Paths.cache, `colour-plan-${room.id}-${Date.now()}.jpg`);
+  const writeJpeg = (bytes: Uint8Array, name: string) => {
+    const file = new File(Paths.cache, `${name}-${room.id}-${Date.now()}.jpg`);
     file.create();
     file.write(bytes);
     return file.uri;
+  };
+  /** Just the on-screen picture: the fallback if the full card can't be made. */
+  const plainPicture = async () => {
+    const img = await canvas.current?.makeImageSnapshotAsync();
+    if (!img) throw new Error('Could not capture the picture.');
+    return writeJpeg(img.encodeToBytes(ImageFormat.JPEG, 90), 'visualiser');
+  };
+  // The client-ready picture: business header, painted room, colours used (brand, name, code, hex).
+  // Never hangs: if the card fails or takes too long, the plain picture is used and the reason shown.
+  const snapshot = async () => {
+    try {
+      const bytes = await withTimeout(renderShareCard(room, painted, {
+        name: biz.name, services: biz.services, tagline: biz.tagline, phone: biz.phone, email: biz.email,
+        gstin: biz.gstin, address: [biz.address, biz.state].filter(Boolean).join(', '), logoUrl: biz.logoUrl,
+      }, new Date(), photo), 25000, 'making the colour plan');
+      return writeJpeg(bytes, 'colour-plan');
+    } catch (e) {
+      setNote(`Shared the plain picture: the colour plan couldn't be made (${(e as Error).message})`);
+      return plainPicture();
+    }
   };
   const share = async () => {
     if (!Object.keys(painted).length) { setNote('Paint at least one wall to share the colour plan.'); return; }
@@ -100,7 +115,7 @@ export default function Visualiser() {
           onPress={(e) => { const s = surfaceAt(room, e.nativeEvent.locationX / w, e.nativeEvent.locationY / h); if (s) setActive(s.id); }}
           onLongPress={() => setBefore(true)} onPressOut={() => setBefore(false)} delayLongPress={250}
           accessibilityRole="image" accessibilityLabel={`${room.name}. Tap a wall to choose it. Press and hold to see the original.`}>
-          <Canvas style={{ width: w, height: h, borderRadius: radius.card, overflow: 'hidden' }}>
+          <Canvas ref={canvas} style={{ width: w, height: h, borderRadius: radius.card, overflow: 'hidden' }}>
             {photo ? <SkImage image={photo} x={0} y={0} width={w} height={h} fit="fill" /> : null}
             {photo && effect && !before ? room.surfaces.map((s) => painted[s.id]
               ? <Layer key={`${room.id}-${s.id}`} photo={photo} maskSource={roomImages[`${room.id}/${s.mask}`]} w={w} h={h} hex={painted[s.id].hex} ref0={s.ref} />

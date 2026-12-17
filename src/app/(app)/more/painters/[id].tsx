@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { format, parseISO } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
@@ -15,9 +15,12 @@ import { Icon } from '@/components/Icon';
 import { Banner, NavBar, Screen } from '@/components/Chrome';
 import { Avatar, Card, Chip, EmptyState, FigureGrid, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
 import { isActivePainter, maskAccount, painterLedger, phoneLinks, shiftsInMonth } from '@/features/painters/logic';
+import { ScreenSkeleton, Skeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 /** Painter — the "Painter" artboard. Money and bank details are contractor-only. */
 export default function PainterDetailScreen() {
+  const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const { can } = useRole();
@@ -37,7 +40,7 @@ export default function PainterDetailScreen() {
     return (
       <Screen>
         <NavBar transparent />
-        <EmptyState title={data.isPending ? 'Loading…' : 'Painter not found'} />
+        {data.isPending ? <ScreenSkeleton /> : <EmptyState title="Painter not found" />}
       </Screen>
     );
   }
@@ -47,14 +50,19 @@ export default function PainterDetailScreen() {
   const monthShifts = shiftsInMonth(data.data?.attendance ?? [], id, today);
   const active = isActivePainter(labour);
 
-  const open = (url: string) => Linking.openURL(url).catch(() => Alert.alert("Couldn't open", 'No app on this phone can open that link.'));
+  const open = (url: string) => Linking.openURL(url).catch(() => toast.error("Couldn't open", 'No app on this phone can open that link.'));
 
   const changeState = (change: 'delete' | 'restore' | 'deactivate' | 'activate') => {
-    const run = () => setState.mutate({ id, change }, { onError: (e) => Alert.alert("Couldn't update", (e as Error).message) });
+    const run = () => setState.mutate({ id, change }, { onError: (e) => toast.error("Couldn't update", (e as Error).message) });
     if (change === 'delete') {
-      Alert.alert(`Remove ${labour.name}?`, 'They leave the painter list and the attendance register. Past attendance and payments stay. You can restore them later.', [
-        { text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: run },
-      ]);
+      // No "Are you sure?": remove now and offer Undo (it only hides them; past records stay).
+      setState.mutate({ id, change }, {
+        onSuccess: () => toast.ok(`${labour.name} removed`, {
+          body: 'Past attendance and payments stay.',
+          undo: () => setState.mutateAsync({ id, change: 'restore' }),
+        }),
+        onError: (e) => toast.error("Couldn't update", (e as Error).message),
+      });
     } else run();
   };
 
@@ -111,7 +119,7 @@ export default function PainterDetailScreen() {
         <View style={{ gap: 8 }}>
           <SectionTitle title="Bank details · only you can see" />
           <Card padded style={{ paddingVertical: 4 }}>
-            {bank.isPending ? <AppText variant="caption" style={{ paddingVertical: 8 }}>Loading…</AppText>
+            {bank.isPending ? <View style={{ paddingVertical: 10, gap: 8 }}><Skeleton width="60%" /><Skeleton width="40%" height={11} /></View>
               : !bank.data ? <AppText variant="caption" style={{ paddingVertical: 8 }}>No bank details yet. Add them in the web app.</AppText>
               : [['Account', `${bank.data.bank_name ? bank.data.bank_name + ' ' : ''}${maskAccount(bank.data.account_number)}`],
                  ['IFSC', bank.data.ifsc || '—'], ['UPI', bank.data.upi_id || '—']].map(([k, v], i) => (

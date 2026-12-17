@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { addDays, format, startOfWeek } from 'date-fns';
-import { Alert } from 'react-native';
 import { useRole, useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { fetchBankAccounts, shareHtmlAsPdf } from '@/data/repositories/payRepos';
 import { bankSheetHtml, bankSheetRows } from '@/features/pay/bankSheet';
 import { ExportSheet } from '@/features/pay/ExportSheet';
@@ -21,13 +21,17 @@ import { Screen, ScreenHeader, SyncBadge } from '@/components/Chrome';
 import { Avatar, Card, Chip, EmptyState, ListGroup, ListRow } from '@/components/Surfaces';
 import { payRowNote } from '@/features/pay/logic';
 import { usePayWeek } from '@/features/pay/usePayWeek';
+import { ListSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd');
 
 /** Pay — the "Pay this week" artboard. */
 export default function PayScreen() {
+  const toast = useToast();
   const { can } = useRole();
   const ws = useWorkspace();
+  const biz = useBusiness();
   const { colors } = useTheme();
   const thisMonday = startOfWeek(new Date(), { weekStartsOn: 1 });
   const [monday, setMonday] = useState(thisMonday);
@@ -67,7 +71,7 @@ export default function PayScreen() {
         </Pressable>
       </View>
 
-      {!o ? <EmptyState title={week.query.isPending ? 'Loading…' : "Couldn't load payroll"} body={week.query.isError ? 'Connect once to load it.' : undefined} /> : (
+      {!o ? (week.query.isPending ? <ListSkeleton figures={2} rows={6} /> : <EmptyState title="Couldn't load payroll" body={week.query.isError ? 'Connect once to load it.' : undefined} />) : (
         <>
           <Card>
             <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 }}>
@@ -100,8 +104,8 @@ export default function PayScreen() {
               <Button title="Bank sheet" icon="share" variant="secondary" style={{ flex: 1 }} onPress={async () => {
                 try {
                   const banks = await fetchBankAccounts(ws.orgId);
-                  await shareHtmlAsPdf(bankSheetHtml(bankSheetRows(o.statements, banks), { business: ws.org?.name ?? ws.displayName, weekLabel: formatWeekLabel(start, end) }), 'Bank transfer sheet');
-                } catch (e) { Alert.alert("Couldn't make the sheet", `${(e as Error).message}${'\n\n'}Bank details need internet.`); }
+                  await shareHtmlAsPdf(bankSheetHtml(bankSheetRows(o.statements, banks), { business: biz, weekLabel: formatWeekLabel(start, end) }), 'Bank transfer sheet');
+                } catch (e) { toast.error("Couldn't make the sheet", `${(e as Error).message}${'\n\n'}Bank details need internet.`); }
               }} />
           ) : null}
           </View>

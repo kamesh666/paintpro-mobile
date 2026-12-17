@@ -13,6 +13,7 @@ import { FilterChips } from '@/components/Controls';
 import { ModalBar, Screen } from '@/components/Chrome';
 import { Icon, type IconName } from '@/components/Icon';
 import { Card, EmptyState } from '@/components/Surfaces';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const WEATHER: { key: DailyReport['weather']; label: string; icon: IconName; color: string }[] = [
   { key: 'sun', label: 'Sunny', icon: 'sun', color: '#F08A00' },
@@ -59,7 +60,7 @@ export default function DailyReportScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.canvas }}>
         <ModalBar title="Daily report" />
-        <EmptyState title={sites.isPending ? 'Loading projects…' : 'No ongoing projects'} body={sites.isPending ? undefined : 'A daily report is written for an ongoing project.'} />
+        {sites.isPending ? <ListSkeleton rows={3} label="Loading projects" /> : <EmptyState title="No ongoing projects" body="A daily report is written for an ongoing project." />}
       </View>
     );
   }

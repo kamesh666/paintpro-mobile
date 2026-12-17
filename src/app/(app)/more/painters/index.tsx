@@ -13,6 +13,7 @@ import { NavBar } from '@/components/Chrome';
 import { Avatar, Chip, EmptyState, ListRow } from '@/components/Surfaces';
 import { Fab, FilterChips, SearchField } from '@/components/Controls';
 import { filterPainters, isActivePainter, roleCounts, whereToday, type PainterFilter } from '@/features/painters/logic';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const short: Record<string, string> = { 'Master Painter': 'Master', 'Spray Specialist': 'Spray' };
 
@@ -54,7 +55,7 @@ export default function PaintersScreen() {
       </View>
 
       {labours.isPending ? (
-        <EmptyState title="Loading painters…" />
+        <ListSkeleton rows={7} label="Loading painters" />
       ) : labours.isError && !labours.data ? (
         <EmptyState title="Couldn't load painters" body="Connect once to load the list; after that it opens offline." />
       ) : rows.length === 0 ? (

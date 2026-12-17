@@ -21,7 +21,7 @@ export const moduleGroups: { name: string; tiles: ModuleTile[] }[] = [
     { key: 'work-entry', label: 'Work entries', icon: 'workEntry', color: '#AF52DE', phase: 5, route: '/more/work-entry', items: ['Piece-rate quantity by stage', 'Rate × quantity added to the week'] },
     { key: 'advances', label: 'Advances', icon: 'advances', color: '#FF9F0A', phase: 2, needs: 'advances.view', route: '/more/advances', items: ['Grouped by painter with outstanding total', 'Give an advance offline'] },
     { key: 'crew-plan', label: 'Crew plan', icon: 'crewPlan', color: '#30B0C7', phase: 2, needs: 'crew.plan', route: '/more/crew-plan', items: ['Week grid', 'Copy last week'] },
-    { key: 'materials', label: 'Materials', icon: 'box', color: '#5E5CE6', phase: 3, items: ['Cross-site inventory', 'Overrun alerts'] },
+    { key: 'materials', label: 'Materials', icon: 'box', color: '#5E5CE6', phase: 3, route: '/more/materials', items: ['Cross-site inventory', 'Overrun alerts'] },
     { key: 'equipment', label: 'Equipment', icon: 'equipment', color: '#8E8E93', phase: 3, route: '/more/equipment', items: ['Dispatch and receive transfers', 'Daily check-in / check-out', 'QR labels'] },
     { key: 'quality', label: 'Quality', icon: 'quality', color: '#F08A00', phase: 5, route: '/more/quality', items: ['Stage checklists to approve', 'Snags with photos'] },
     { key: 'daily-report', label: 'Daily report', icon: 'report', color: '#30B0C7', phase: 5, route: '/more/daily-report', items: ['Weather, work done, issues', 'Attach today’s photos'] },

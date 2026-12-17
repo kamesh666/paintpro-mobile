@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { format, parseISO } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
@@ -18,6 +18,8 @@ import { NavBar, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
 import { activePainters } from '@/features/attendance/register';
 import { equipmentChip, equipmentHistory, openTransferFor, whereLine } from '@/features/equipment/logic';
+import { ScreenSkeleton } from '@/components/Skeleton';
+import { useToast } from '@/components/Toast';
 
 const SHORT_CONDITIONS = ['Good', 'Fair', 'Needs Repair', 'Damaged / Missing Parts'] as const;
 const label = (c: string) => ({ 'Needs Repair': 'Worn', 'Damaged / Missing Parts': 'Damaged' } as Record<string, string>)[c] ?? c;
@@ -26,6 +28,7 @@ const checkLabel = (c: string) => ({ 'Shift Check-Out (Work Start)': 'Out', 'Shi
 
 /** Equipment item — the "Equipment transfer" artboard: where it is, dispatch / receive, daily checks. */
 export default function EquipmentDetail() {
+  const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const { can } = useRole();
@@ -43,12 +46,12 @@ export default function EquipmentDetail() {
   const open = item && q.data ? openTransferFor(q.data.transfers, item.id) : null;
   const history = useMemo(() => (item && q.data ? equipmentHistory(item.id, q.data.transfers, q.data.checks) : []), [item, q.data]);
 
-  if (!item) return <Screen><NavBar transparent /><EmptyState title={q.isPending ? 'Loading…' : 'Not found'} /></Screen>;
+  if (!item) return <Screen><NavBar transparent />{q.isPending ? <ScreenSkeleton /> : <EmptyState title="Not found" />}</Screen>;
   const chip = equipmentChip(item);
-  const done = (r: { offline: boolean }, what: string) => Alert.alert(what, r.offline ? 'Saved on this phone; uploads when you’re online.' : 'Saved.');
+  const done = (r: { offline: boolean }, what: string) => toast.ok(what, { body: r.offline ? 'Saved on this phone; uploads when you’re online.' : undefined });
 
   const confirmReceive = () => open && receive.mutate({ item, transfer: open, condition: cond, notes: note }, {
-    onSuccess: (r) => { setNote(''); done(r, 'Received'); }, onError: (e) => Alert.alert("Couldn't save", (e as Error).message) });
+    onSuccess: (r) => { setNote(''); done(r, 'Received'); }, onError: (e) => toast.error("Couldn't save", (e as Error).message) });
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
@@ -99,10 +102,10 @@ export default function EquipmentDetail() {
       <SendSheet visible={sheet === 'send'} onClose={() => setSheet(null)} item={item} sites={(sites.data ?? []).filter((s) => s.status === 'Ongoing')}
         painters={activePainters(labours.data ?? [])} pending={dispatch.isPending}
         onSend={(v) => dispatch.mutate({ item, ...v }, {
-          onSuccess: (r) => { setSheet(null); done(r, 'On its way'); }, onError: (e) => Alert.alert("Couldn't save", (e as Error).message) })} />
+          onSuccess: (r) => { setSheet(null); done(r, 'On its way'); }, onError: (e) => toast.error("Couldn't save", (e as Error).message) })} />
       <CheckSheet visible={sheet === 'check'} onClose={() => setSheet(null)} pending={check.isPending}
         onSave={(v) => check.mutate({ item, ...v }, {
-          onSuccess: (r) => { setSheet(null); done(r, 'Check saved'); }, onError: (e) => Alert.alert("Couldn't save", (e as Error).message) })} />
+          onSuccess: (r) => { setSheet(null); done(r, 'Check saved'); }, onError: (e) => toast.error("Couldn't save", (e as Error).message) })} />
     </View>
   );
 }

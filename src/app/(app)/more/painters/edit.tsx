@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Switch, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { format } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
@@ -13,12 +13,14 @@ import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { OptionRow } from '@/components/Controls';
 import { Banner, NavBar } from '@/components/Chrome';
+import { useToast } from '@/components/Toast';
 
 type Role = (typeof labourRoles)[number];
 type Errors = Partial<Record<'name' | 'phone_number' | 'daily_wage' | 'joined_date', string>>;
 
 /** Add or edit a painter (contractor only, needs internet). */
 export default function PainterFormScreen() {
+  const toast = useToast();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { can } = useRole();
   const { colors } = useTheme();
@@ -65,10 +67,10 @@ export default function PainterFormScreen() {
     const wageChanged = existing && Number(wage) !== existing.daily_wage;
     save.mutate({ ...candidate, id: existing?.id, user_id: existing?.user_id }, {
       onSuccess: () => {
-        if (wageChanged) Alert.alert('Wage updated', 'The new wage applies to attendance from now on. Days already marked keep their old wage.');
+        if (wageChanged) toast.info('Wage updated', 'Applies to attendance from now on. Days already marked keep their old wage.');
         router.back();
       },
-      onError: (err) => Alert.alert("Couldn't save", (err as Error).message),
+      onError: (err) => toast.error("Couldn't save", (err as Error).message),
     });
   };
 

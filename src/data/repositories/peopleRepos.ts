@@ -10,6 +10,7 @@ import type { CrewRow, LabourRow } from '@/features/attendance/register';
 import type { AdvanceRow } from '@/features/today/summary';
 import { applyCrewOps, type CrewOp } from '@/features/crew/logic';
 import type { Database } from '@shared/types/database';
+import { undoQueued } from '@/data/undo';
 
 export type BankRow = Database['public']['Tables']['labour_bank_accounts']['Row'];
 
@@ -82,10 +83,15 @@ export function useGiveAdvance() {
         date: input.date, amount: input.amount, reason: input.reason?.trim() || null, payment_mode: input.payment_mode,
         is_settled: false, settled_in_payment_id: null, created_at: new Date().toISOString(),
       } as AdvanceRow;
-      await sync.queue({ entity: 'advances', op: 'upsert', payload: row as unknown as Record<string, unknown> });
+      const item = await sync.queue({ entity: 'advances', op: 'upsert', payload: row as unknown as Record<string, unknown> });
       qc.setQueriesData<{ advances: AdvanceRow[] }>({ queryKey: ['today', ws.orgId] }, (old) =>
         old ? { ...old, advances: [...old.advances.filter((a) => a.id !== row.id), row] } : old);
-      return { row, offline: !sync.online };
+      const undo = async () => {
+        await undoQueued(sync, 'advances', row.id, item.id);
+        qc.setQueriesData<{ advances: AdvanceRow[] }>({ queryKey: ['today', ws.orgId] }, (old) =>
+          old ? { ...old, advances: old.advances.filter((a) => a.id !== row.id) } : old);
+      };
+      return { row, offline: !sync.online, undo };
     },
   });
 }

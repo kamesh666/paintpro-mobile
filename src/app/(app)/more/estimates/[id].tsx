@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useWorkspace } from '@/auth/AuthProvider';
+import { useBusiness } from '@/features/business/useBusiness';
 import { shareHtmlAsPdf } from '@/data/repositories/payRepos';
 import { newId } from '@/data/ids';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -18,6 +18,7 @@ import { newCategory, quotationHtml, unitLabel } from '@/features/sites/estimate
 import { CategorySheet, fmtQty, num } from '@/features/sites/CategorySheet';
 import { AiMeasureSheet } from '@/features/sites/AiMeasureSheet';
 import { quickTotals, useQuickEstimates, type QuickEstimate } from '@/features/estimates/quickEstimates';
+import { useToast } from '@/components/Toast';
 
 /** Common painting work, so a quote starts with a tap instead of typing. Rates are starting points to edit. */
 const PRESETS: { name: string; spec: string; rate: number }[] = [
@@ -31,8 +32,9 @@ const PRESETS: { name: string; spec: string; rate: number }[] = [
 
 /** One standalone estimate: client, work × rate, discount, GST, then share the quotation PDF. Changes save as you type. */
 export default function EstimateEditor() {
+  const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const ws = useWorkspace();
+  const biz = useBusiness();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { list, save, remove, duplicate } = useQuickEstimates();
@@ -69,13 +71,13 @@ export default function EstimateEditor() {
   };
 
   const send = () => {
-    if (!draft.client.trim()) { Alert.alert('Add the client name', 'It goes on the quotation.'); return; }
+    if (!draft.client.trim()) { toast.error('Add the client name', 'It goes on the quotation.'); return; }
     shareHtmlAsPdf(quotationHtml(
       { client_name: draft.client.trim(), site_name: draft.place.trim(), phone: draft.phone.trim() },
       totals,
-      { name: ws.org?.name ?? ws.displayName, gstin: ws.profile?.gstin ?? ws.profile?.gst_number, phone: ws.org?.phone_number, address: ws.org?.address, tagline: ws.profile?.tagline },
+      biz,
       draft.number,
-    ), `Quotation ${draft.number} · ${draft.client.trim()}`).catch((err) => Alert.alert("Couldn't make the quotation", (err as Error).message));
+    ), `Quotation ${draft.number} · ${draft.client.trim()}`).catch((err) => toast.error("Couldn't make the quotation", (err as Error).message));
   };
 
   const more = () => Alert.alert(draft.number, undefined, [
