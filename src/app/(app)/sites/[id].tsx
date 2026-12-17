@@ -22,15 +22,22 @@ import { useRole } from '@/auth/AuthProvider';
 const TABS = ['Overview', 'Crew & shifts', 'Materials', 'Expenses', 'Photos', 'Stages', 'Planner', 'Estimate', 'Billing'] as const;
 type Tab = (typeof TABS)[number];
 
-/** Project detail: back link, large title with Edit, pill section tabs (Mobile app artboards). Billing is contractor-only. */
+/**
+ * Project detail: back link, large title with Edit, pill section tabs (Mobile app artboards). Billing is contractor-only.
+ * Shift-billed (Labour-Based) sites have no Stages, Planner or Estimate.
+ */
 export default function SiteDetailScreen() {
   const { id, tab } = useLocalSearchParams<{ id: string; tab?: Tab }>();
   const { colors } = useTheme();
   const data = useSitesWithMoney();
   const { can } = useRole();
-  const tabs = TABS.filter((t) => (t !== 'Billing' && t !== 'Estimate') || can('clientPayments.manage'));
-  const [active, setActive] = useState<Tab>(TABS.includes(tab as Tab) ? (tab as Tab) : 'Overview');
+  const [picked, setActive] = useState<Tab>(TABS.includes(tab as Tab) ? (tab as Tab) : 'Overview');
   const site = data.sites.find((s) => s.id === id);
+  // Shift-billed sites are paid per shift, so stages, the stage planner and a quote don't apply.
+  const shiftBilled = site?.site_type === 'Labour-Based';
+  const tabs = TABS.filter((t) => ((t !== 'Billing' && t !== 'Estimate') || can('clientPayments.manage'))
+    && !(shiftBilled && (t === 'Stages' || t === 'Planner' || t === 'Estimate')));
+  const active: Tab = tabs.includes(picked) ? picked : 'Overview';
 
   if (!site) {
     return (
