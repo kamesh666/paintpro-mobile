@@ -2,6 +2,9 @@ import { supabase } from '../supabase';
 import { toSyncError } from './engine';
 import type { OutboxFile, OutboxItem, SyncTransport } from './types';
 
+/** Tables whose upsert key isn't `id`. daily_reports: one per site per day, as the web saves it. */
+const CONFLICT: Record<string, string> = { daily_reports: 'site_id,date' };
+
 // The outbox writes to tables by name, so it uses an untyped view of the client.
 // Payloads are validated by the zod schemas before they are queued.
 const db = supabase as unknown as {
@@ -31,7 +34,7 @@ export const supabaseTransport: SyncTransport = {
     const { payload } = item;
     switch (item.op) {
       case 'upsert':
-        return check(await db.from(item.entity).upsert(payload, { onConflict: 'id' }));
+        return check(await db.from(item.entity).upsert(payload, { onConflict: CONFLICT[item.entity] ?? 'id' }));
       case 'update': {
         const { id, ...changes } = payload;
         return check(await db.from(item.entity).update(changes).eq('id', id));

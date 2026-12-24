@@ -19,16 +19,17 @@ import { BillingTab } from '@/features/sites/tabs/BillingTab';
 import { EstimateTab } from '@/features/sites/tabs/EstimateTab';
 import { PlannerTab } from '@/features/sites/tabs/PlannerTab';
 import { CrewTab } from '@/features/sites/tabs/CrewTab';
+import { DailyReportsTab } from '@/features/sites/tabs/DailyReportsTab';
 import { useRole } from '@/auth/AuthProvider';
 import { ScreenSkeleton } from '@/components/Skeleton';
 
-const TABS = ['Overview', 'Crew & shifts', 'Stages', 'Planner', 'Billing', 'Materials', 'Expenses', 'Estimate', 'Photos'] as const;
+const TABS = ['Overview', 'Crew & shifts', 'Stages', 'Planner', 'Daily reports', 'Billing', 'Materials', 'Expenses', 'Estimate', 'Photos'] as const;
 type Tab = (typeof TABS)[number];
 
 /** Four sections, like a big app's top-level choices; the old tabs become sub-tabs inside them. */
 const SECTIONS = {
   Overview: ['Overview'],
-  Work: ['Crew & shifts', 'Stages', 'Planner'],
+  Work: ['Crew & shifts', 'Stages', 'Planner', 'Daily reports'],
   Money: ['Billing', 'Materials', 'Expenses', 'Estimate'],
   Photos: ['Photos'],
 } as const satisfies Record<string, readonly Tab[]>;
@@ -92,6 +93,7 @@ export default function SiteDetailScreen() {
           : active === 'Estimate' ? <EstimateTab site={site} />
           : active === 'Planner' ? <PlannerTab site={site} />
           : active === 'Crew & shifts' ? <CrewTab site={site} />
+          : active === 'Daily reports' ? <DailyReportsTab site={site} />
           : <StagesTab site={site} />}
       </View>
       {section === 'Overview' || section === 'Work' ? (

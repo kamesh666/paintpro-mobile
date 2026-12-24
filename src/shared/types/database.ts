@@ -74,6 +74,57 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_reports: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          date: string
+          id: string
+          issues: string | null
+          org_id: string
+          photo_paths: string[]
+          project_id: string | null
+          site_id: string
+          updated_at: string
+          weather: string | null
+          work_done: string | null
+          workers_present: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          date: string
+          id: string
+          issues?: string | null
+          org_id: string
+          photo_paths?: string[]
+          project_id?: string | null
+          site_id: string
+          updated_at?: string
+          weather?: string | null
+          work_done?: string | null
+          workers_present?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          date?: string
+          id?: string
+          issues?: string | null
+          org_id?: string
+          photo_paths?: string[]
+          project_id?: string | null
+          site_id?: string
+          updated_at?: string
+          weather?: string | null
+          work_done?: string | null
+          workers_present?: number | null
+        }
+        Relationships: []
+      }
       advances: {
         Row: {
           amount: number
