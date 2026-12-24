@@ -78,7 +78,7 @@ export function PlannerTab({ site }: { site: SiteRow }) {
         ))}
         <AppText variant="caption" style={{ paddingHorizontal: 16 }}>Shifts used are as stored by the web planner. Tap a stage to update how far it is.</AppText>
       </Screen>
-      <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.stage_name.replace(/^Step \d+:\s*/, '')}>
+      <Sheet scroll visible={!!open} onClose={() => setOpen(null)} title={open?.stage_name.replace(/^Step \d+:\s*/, '')}>
         {open ? (
           <>
             <AppText variant="caption">{statusLabel(open.status)} · {Number(open.progress_pct)}% done now</AppText>

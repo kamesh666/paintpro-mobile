@@ -54,7 +54,7 @@ export function AiMeasureSheet({ visible, onClose, onAdd }: { visible: boolean; 
   const net = cats.reduce((a, c) => a + c.total_sqft, 0);
 
   return (
-    <Sheet visible={visible} onClose={close} title="Measure from photo">
+    <Sheet scroll visible={visible} onClose={close} title="Measure from photo">
       {!online ? <Banner>Needs internet.</Banner> : null}
       {!result ? (
         <>

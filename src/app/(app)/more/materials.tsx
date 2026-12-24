@@ -114,7 +114,7 @@ export default function MaterialsScreen() {
         ) : null}
       </Screen>
 
-      <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.name}>
+      <Sheet scroll visible={!!open} onClose={() => setOpen(null)} title={open?.name}>
         {open ? (
           <View style={{ gap: 12 }}>
             <AppText variant="caption" style={{ fontSize: 14 }}>

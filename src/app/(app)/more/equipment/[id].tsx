@@ -173,7 +173,7 @@ function CheckSheet({ visible, onClose, pending, onSave }: {
   const [issues, setIssues] = useState('');
   const [hours, setHours] = useState('');
   return (
-    <Sheet visible={visible} onClose={onClose} title="Daily check">
+    <Sheet scroll visible={visible} onClose={onClose} title="Daily check">
       <OptionRow label="Type" options={CHECKS.map(checkLabel)} value={checkLabel(type)} onChange={(l) => setType(CHECKS.find((c) => checkLabel(c) === l) ?? CHECKS[1])} />
       <OptionRow label="Condition" options={SHORT_CONDITIONS.map(label)} value={label(cond)} onChange={(l) => setCond(SHORT_CONDITIONS.find((c) => label(c) === l) ?? 'Good')} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>

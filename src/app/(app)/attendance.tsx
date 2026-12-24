@@ -239,7 +239,7 @@ export default function AttendanceScreen() {
         <Button title={dirty ? 'Save day' : 'Saved'} onPress={onSave} loading={save.isPending} disabled={!dirty} />
       </View>
 
-      <Sheet visible={pickSite} onClose={() => setPickSite(false)} title="New marks go to">
+      <Sheet scroll visible={pickSite} onClose={() => setPickSite(false)} title="New marks go to">
         <View style={{ gap: 2 }}>
           {[...ongoing.map((s) => ({ t: { kind: 'site', siteId: s.id } as Target, label: s.site_name, sub: s.client_name })),
             { t: { kind: 'casual' } as Target, label: 'Casual work', sub: 'Not billed to a site' }].map(({ t, label, sub }) => {
@@ -274,7 +274,7 @@ export default function AttendanceScreen() {
         onWage={(id, wage, daily) => edit((d) => setCustomWage(d, id, wage, daily))}
         onNotes={(id, n) => edit((d) => setNotes(d, id, n))} />
 
-      <Sheet visible={!!offlineSheet} onClose={() => setOfflineSheet(null)}>
+      <Sheet scroll visible={!!offlineSheet} onClose={() => setOfflineSheet(null)}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
           <View style={[styles.offIcon, { backgroundColor: colors.chipWarnBg }]}>
             <Icon name="offline" size={20} color={colors.warnText} strokeWidth={2} />

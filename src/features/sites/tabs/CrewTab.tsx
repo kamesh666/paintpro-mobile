@@ -229,7 +229,7 @@ function ShiftSheet({ site, labour, date, attendance, siteName, onClose }: {
   };
 
   return (
-    <Sheet visible onClose={onClose} title={`${labour.name} · ${format(new Date(`${date}T12:00:00`), 'EEE d MMM')}`}>
+    <Sheet scroll visible onClose={onClose} title={`${labour.name} · ${format(new Date(`${date}T12:00:00`), 'EEE d MMM')}`}>
       <View style={{ gap: 14 }}>
         {elsewhere && shiftOn(elsewhere) ? (
           <AppText variant="caption" tone="warn">

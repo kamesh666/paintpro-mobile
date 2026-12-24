@@ -135,7 +135,7 @@ export default function ColourIdeasScreen() {
         )}
       </Screen>
 
-      <Sheet visible={saving !== null} onClose={() => setSaving(null)} title="Save shades for">
+      <Sheet scroll visible={saving !== null} onClose={() => setSaving(null)} title="Save shades for">
         <ListGroup>
           <ListRow title="General" subtitle="Not tied to a site" chevron onPress={() => saveTo('any', 'General')} />
           {ongoing.map((s) => <ListRow key={s.id} title={s.site_name} chevron onPress={() => saveTo(s.id, s.site_name)} />)}

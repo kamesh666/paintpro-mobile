@@ -100,7 +100,7 @@ export function StagesTab({ site }: { site: SiteRow }) {
           })}
         </ListGroup>
       </Screen>
-      <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.name}>
+      <Sheet scroll visible={!!open} onClose={() => setOpen(null)} title={open?.name}>
         {STATUSES.map((s) => (
           <Button key={s.value} title={s.label} variant={open?.status === s.value ? 'primary' : 'secondary'} onPress={() => open && setStatus(open, s.value)} />
         ))}

@@ -61,7 +61,7 @@ export default function EngineerDetail() {
         )}
       </View>
       <EngineerSheet value={editing ? e : null} onClose={() => setEditing(false)} />
-      <Sheet visible={linking} onClose={() => setLinking(false)} title="Link a site">
+      <Sheet scroll visible={linking} onClose={() => setLinking(false)} title="Link a site">
         {data.sites.filter((s) => !linkedIds.has(s.id)).slice(0, 30).map((s) => (
           <ListRow key={s.id} title={s.site_name} subtitle={s.client_name}
             onPress={() => link.mutate({ siteId: s.id, engineerId: e.id }, {
