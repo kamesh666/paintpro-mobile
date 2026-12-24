@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { addDays, format, parseISO } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
 import { useBusiness } from '@/features/business/useBusiness';
-import { useBankDetails } from '@/data/repositories/peopleRepos';
+import { useBankDetails, useSaveUpiId } from '@/data/repositories/peopleRepos';
 import { newPaymentId, shareHtmlAsPdf, useDisburse } from '@/data/repositories/payRepos';
 import { useSites } from '@/data/repositories/sitesRepo';
 import { useSync } from '@/data/SyncProvider';
@@ -22,6 +22,7 @@ import { OptionRow } from '@/components/Controls';
 import { Banner, NavBar, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, SectionTitle } from '@/components/Surfaces';
 import { payStatus } from '@/features/pay/logic';
+import { isUpiId, mobileDigits, payNote, phoneUpiGuesses, upiPayUrl, type UpiApp } from '@/features/pay/upi';
 import { salarySlipHtml } from '@/features/pay/slip';
 import { usePayWeek } from '@/features/pay/usePayWeek';
 import { ScreenSkeleton } from '@/components/Skeleton';
@@ -48,6 +49,12 @@ export default function WorkerStatementScreen() {
   const [amount, setAmount] = useState('');
   const [mode, setMode] = useState<(typeof MODES)[number]>('Cash');
   const [notes, setNotes] = useState('');
+  // GPay / PhonePe: auto opens the app with the amount filled in; manual only records it.
+  const [how, setHow] = useState<'auto' | 'manual'>('auto');
+  const [upi, setUpi] = useState('');
+  const [upiRef, setUpiRef] = useState('');
+  const [opened, setOpened] = useState(false);
+  const saveUpi = useSaveUpiId(labourId);
 
   const siteName = useMemo(() => new Map((sites.data ?? []).map((s) => [s.id, s.site_name])), [sites.data]);
   const s = pw.overview?.statements.find((x) => x.labour.id === labourId);
@@ -68,12 +75,38 @@ export default function WorkerStatementScreen() {
     setAmount(String(due));
     setMode('Cash');
     setNotes('');
+    setHow('auto');
+    setUpi(bank.data?.upi_id ?? '');
+    setUpiRef('');
+    setOpened(false);
     setPaying({ id: newPaymentId() }); // one id per sheet: a repeated tap is the same payment
+  };
+
+  const upiMode = mode !== 'Cash';
+  const auto = upiMode && how === 'auto';
+  const phone = mobileDigits(s.labour.phone_number);
+  const guesses = phoneUpiGuesses(s.labour.phone_number).filter((g) => g !== upi.trim());
+
+  /** Opens GPay / PhonePe on its pay screen; the person checks the name there and enters their PIN. */
+  const openUpi = async () => {
+    const app = mode as UpiApp;
+    const id = upi.trim();
+    if (id !== (bank.data?.upi_id ?? '')) {
+      try { await saveUpi.mutateAsync(id); } catch (e) { toast.error("Couldn't save the UPI ID", (e as Error).message); }
+    }
+    const url = upiPayUrl(app, { upiId: id, name: s.labour.name, amount: payNow, note: `${biz.name ? `${biz.name} ` : ''}wages ${formatWeekLabel(week, end)}` }, Platform.OS);
+    try {
+      await Linking.openURL(url);
+      setOpened(true);
+    } catch {
+      toast.error(`Couldn't open ${app}`, `Check ${app} is installed on this phone, or pay in the app yourself and choose Manual.`);
+    }
   };
 
   const confirm = () => {
     if (!paying || disburse.isPending) return;
-    disburse.mutate({ statement: s, payNow, mode, paymentId: paying.id, notes, payments: pw.data?.payments ?? [] }, {
+    const saved = auto ? payNote(notes, { app: mode as UpiApp, upiId: upi, ref: upiRef }) : notes;
+    disburse.mutate({ statement: s, payNow, mode, paymentId: paying.id, notes: saved, payments: pw.data?.payments ?? [] }, {
       onSuccess: (r) => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setPaying(null);
@@ -183,7 +216,41 @@ export default function WorkerStatementScreen() {
             </View>
             <AppText variant="caption">Pay less and the rest moves to next week.</AppText>
           </View>
-          <OptionRow label="How" options={MODES} value={mode} onChange={setMode} />
+          <OptionRow label="How" options={MODES} value={mode} onChange={(m) => { setMode(m); setOpened(false); }} />
+          {upiMode ? (
+            <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={`How to pay by ${mode}`}>
+              {([['auto', `Auto: open ${mode} with ${formatINR(payNow > 0 ? payNow : due)} filled in`], ['manual', 'Manual: I’ve already paid, just record it']] as const).map(([k, label]) => {
+                const on = how === k;
+                return (
+                  <Pressable key={k} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => { setHow(k); setOpened(false); }}
+                    style={[styles.check, { borderColor: on ? colors.acc : colors.line, backgroundColor: on ? colors.accWash : colors.surface }]}>
+                    <View style={[styles.box, { borderColor: on ? colors.acc : colors.line2, backgroundColor: on ? colors.acc : 'transparent' }]}>
+                      {on ? <Icon name="check" size={14} color={colors.onAcc} strokeWidth={3} /> : null}
+                    </View>
+                    <AppText style={{ flex: 1, fontSize: 15 }}>{label}</AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+          {auto && !opened ? (
+            <View style={{ gap: 8 }}>
+              <Field label={`${s.labour.name}’s UPI ID`} value={upi} onChangeText={setUpi} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
+                placeholder="e.g. ravi@okaxis" error={upi.trim() && !isUpiId(upi) ? 'A UPI ID looks like name@bank' : undefined}
+                hint={bank.data?.upi_id && upi.trim() === bank.data.upi_id ? 'Saved for next time' : 'Saved for next time when you pay'} />
+              {guesses.length ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  <AppText variant="caption" style={{ width: '100%' }}>From their phone number (check the name {mode} shows):</AppText>
+                  {guesses.map((g) => (
+                    <Pressable key={g} accessibilityRole="button" accessibilityLabel={`Use ${g}`} onPress={() => setUpi(g)} style={[styles.guess, { backgroundColor: colors.tile }]}>
+                      <AppText variant="label" tone="ink">{g}</AppText>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {phone ? <AppText variant="caption">No UPI ID? Pay to {phone} inside {mode}, then choose Manual.</AppText> : null}
+            </View>
+          ) : null}
           <Card style={{ marginHorizontal: 0, backgroundColor: colors.wash }}>
             <View style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
               {weekAdv.length ? kv('Advance settled', weekAdv.map((a) => `${formatINR(Number(a.amount))} · ${format(parseISO(a.date), 'd MMM')}`).join(', ')) : null}
@@ -195,8 +262,23 @@ export default function WorkerStatementScreen() {
           {!online ? <Banner>Needs internet. Money is never queued offline.</Banner> : (
             <AppText variant="caption">Needs internet. Recorded once, even if you tap twice.</AppText>
           )}
-          <Button title={payNow > 0 ? `Confirm ${formatINR(payNow)} paid` : 'Enter an amount'} onPress={confirm} loading={disburse.isPending}
-            disabled={!online || !(payNow > 0) || payNow > due} full />
+          {auto && opened ? (
+            <Card style={{ marginHorizontal: 0, backgroundColor: colors.wash }}>
+              <View style={{ padding: 16, gap: 10 }}>
+                <AppText variant="bodyMedium">Did {formatINR(payNow)} reach {s.labour.name}?</AppText>
+                <AppText variant="caption">Only say yes once {mode} shows the payment as successful. Nothing is recorded until you do.</AppText>
+                <Field label="UPI reference" value={upiRef} onChangeText={setUpiRef} keyboardType="number-pad" placeholder="Optional, from the receipt in the app" />
+                <Button title={`Yes, record ${formatINR(payNow)} paid`} onPress={confirm} loading={disburse.isPending} disabled={!online || !(payNow > 0) || payNow > due} full />
+                <Button title="It didn’t go through" variant="secondary" onPress={() => setOpened(false)} disabled={disburse.isPending} full />
+              </View>
+            </Card>
+          ) : auto ? (
+            <Button title={payNow > 0 ? `Pay ${formatINR(payNow)} in ${mode}` : 'Enter an amount'} icon="arrowRight" onPress={openUpi} loading={saveUpi.isPending}
+              disabled={!online || !(payNow > 0) || payNow > due || !isUpiId(upi)} full />
+          ) : (
+            <Button title={payNow > 0 ? `Confirm ${formatINR(payNow)} paid` : 'Enter an amount'} onPress={confirm} loading={disburse.isPending}
+              disabled={!online || !(payNow > 0) || payNow > due} full />
+          )}
           {payNow > due ? <AppText variant="caption" tone="bad">That's more than the {formatINR(due)} left this week.</AppText> : null}
         </ScrollView>
       </Sheet>
@@ -205,6 +287,9 @@ export default function WorkerStatementScreen() {
 }
 
 const styles = StyleSheet.create({
+  check: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5 },
+  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  guess: { paddingHorizontal: 12, height: 34, borderRadius: 17, justifyContent: 'center' },
   ib: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dayRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 46, paddingVertical: 6 },
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 8, borderBottomWidth: 1 },
