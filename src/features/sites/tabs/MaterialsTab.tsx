@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, Share, View } from 'react-native';
+import { router } from 'expo-router';
 import { format, parseISO } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
 import { useAddMaterial, useMarkClaimed, useSiteLedger } from '@/data/repositories/siteRepos';
@@ -85,7 +86,13 @@ export function MaterialsTab({ site, startAdding = false }: { site: SiteRow; sta
           </ListGroup>
         )}
       </Screen>
-      {can('field.add') ? <ActionBar><Button title="Add material" icon="plus" style={{ flex: 1 }} onPress={() => setAdding(true)} /></ActionBar> : null}
+      {can('field.add') ? (
+        <ActionBar>
+          <Button title="Material list" icon="doc" variant="secondary" style={{ flex: 1 }}
+            onPress={() => router.push({ pathname: '/sites/material-list', params: { site: site.id } })} />
+          <Button title="Add material" icon="plus" style={{ flex: 1 }} onPress={() => setAdding(true)} />
+        </ActionBar>
+      ) : null}
       <AddMaterialSheet site={site} visible={adding} onClose={() => setAdding(false)} />
       <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.item_name}>
         {open ? (

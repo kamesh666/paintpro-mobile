@@ -3,7 +3,7 @@ import type { Capability } from '@/auth/permissions';
 import type { IconName } from '@/components/Icon';
 
 export type ModuleKey =
-  | 'painters' | 'work-entry' | 'advances' | 'crew-plan' | 'materials' | 'equipment' | 'quality'
+  | 'painters' | 'work-entry' | 'advances' | 'crew-plan' | 'materials' | 'material-list' | 'equipment' | 'quality'
   | 'engineers' | 'reports' | 'estimation' | 'calculators' | 'daily-report' | 'shades' | 'studio' | 'visualiser' | 'colour-ideas';
 
 export type ModuleTile = {
@@ -22,6 +22,7 @@ export const moduleGroups: { name: string; tiles: ModuleTile[] }[] = [
     { key: 'advances', label: 'Advances', icon: 'advances', color: '#FF9F0A', phase: 2, needs: 'advances.view', route: '/more/advances', items: ['Grouped by painter with outstanding total', 'Give an advance offline'] },
     { key: 'crew-plan', label: 'Crew plan', icon: 'crewPlan', color: '#30B0C7', phase: 2, needs: 'crew.plan', route: '/more/crew-plan', items: ['Week grid', 'Copy last week'] },
     { key: 'materials', label: 'Materials', icon: 'box', color: '#5E5CE6', phase: 3, route: '/more/materials', items: ['Cross-site inventory', 'Overrun alerts'] },
+    { key: 'material-list', label: 'Material list', icon: 'doc', color: '#5856D6', phase: 3, needs: 'field.add', route: '/more/material-list', items: ['Saved kits sized to the job', 'Send on WhatsApp', 'Tick off what arrives'] },
     { key: 'equipment', label: 'Equipment', icon: 'equipment', color: '#8E8E93', phase: 3, route: '/more/equipment', items: ['Dispatch and receive transfers', 'Daily check-in / check-out', 'QR labels'] },
     { key: 'quality', label: 'Quality', icon: 'quality', color: '#F08A00', phase: 5, route: '/more/quality', items: ['Stage checklists to approve', 'Snags with photos'] },
     { key: 'daily-report', label: 'Daily report', icon: 'report', color: '#30B0C7', phase: 5, route: '/more/daily-report', items: ['Weather, work done, issues', 'Attach today’s photos'] },
