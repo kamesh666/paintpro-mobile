@@ -69,7 +69,7 @@ export function SectionTitle({ title, action, onAction }: { title: string; actio
       <AppText variant="section" accessibilityRole="header">{title}</AppText>
       {action ? (
         <Pressable accessibilityRole="link" onPress={onAction} hitSlop={12}>
-          <AppText variant="body" tone="acc">{action}</AppText>
+          <AppText variant="bodyMedium" tone="acc">{action}</AppText>
         </Pressable>
       ) : null}
     </View>
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   list: { borderRadius: radius.card, marginHorizontal: 16, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 56 },
   grow: { flex: 1, minWidth: 0 },
-  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, minHeight: 24 },
+  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, minHeight: 24, paddingTop: 4 },
   chip: { height: 22, paddingHorizontal: 9, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
   figs: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 16 },
   fig: { flexBasis: '46%', flexGrow: 1, padding: 16, gap: 6, borderRadius: radius.card },

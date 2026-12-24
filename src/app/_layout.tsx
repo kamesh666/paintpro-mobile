@@ -45,6 +45,12 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Protected guard={status === 'needsSetup'}>
           <Stack.Screen name="setup" />
         </Stack.Protected>
+        <Stack.Protected guard={status === 'needsMfa'}>
+          <Stack.Screen name="verify" />
+        </Stack.Protected>
+        <Stack.Protected guard={status === 'setPassword'}>
+          <Stack.Screen name="set-password" />
+        </Stack.Protected>
         <Stack.Protected guard={status === 'ready'}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>

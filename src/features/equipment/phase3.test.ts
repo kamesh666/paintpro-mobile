@@ -1,5 +1,5 @@
 import { calculateMeasurementTotals, quotationHtml } from '@/features/sites/estimate';
-import { equipmentChip, equipmentSummary, filterEquipment, stateAfterDispatch, stateAfterReceipt, transferType, whereLine, type EquipmentRow, type TransferRow } from './logic';
+import { clockTime, equipmentChip, equipmentHistory, equipmentSummary, historyWhen, filterEquipment, stateAfterDispatch, stateAfterReceipt, transferType, whereLine, type EquipmentRow, type TransferRow } from './logic';
 import { linkedSites, portfolio, type EngineerRow } from '@/features/engineers/logic';
 import type { MeasurementCategory } from '@shared/types';
 import type { SiteRow } from '@/features/sites/logic';
@@ -99,5 +99,30 @@ describe('payroll CSV (web generator)', () => {
     expect(csv).toContain('Beneficiary Name');
     expect(csv).toContain('Selvam R');
     expect(csv).toContain('MISSING - add in Labours');
+  });
+});
+
+describe('equipment times from web and mobile', () => {
+  it('reads 24-hour and 12-hour clock times', () => {
+    expect(clockTime('20:05')).toBe('20:05');
+    expect(clockTime('08:00 PM')).toBe('20:00');
+    expect(clockTime('12:15 am')).toBe('00:15');
+    expect(clockTime('12:30 PM')).toBe('12:30');
+    expect(clockTime('9:07:33')).toBe('09:07');
+    expect(clockTime(null)).toBe('00:00');
+    expect(clockTime('soon')).toBe('00:00');
+  });
+  it('never throws on an unreadable date', () => {
+    expect(historyWhen('2026-10-03T20:00')).toBe('3 Oct, 20:00');
+    expect(historyWhen('2026-10-03')).toBe('3 Oct, 00:00');
+    expect(historyWhen('not a date')).toBe('not a date');
+  });
+  it('builds history from a web transfer saved as "08:00 PM"', () => {
+    const t = { equipment_id: 'e1', transfer_date: '2026-10-03', transfer_time: '08:00 PM', received_at: null,
+      from_site_name: null, from_location_type: 'Warehouse', to_site_name: 'Villa', to_location_type: 'Site',
+      dispatched_by_name: 'Ravi', condition_on_dispatch: 'Good' } as unknown as TransferRow;
+    const h = equipmentHistory('e1', [t], []);
+    expect(h[0].at).toBe('2026-10-03T20:00');
+    expect(historyWhen(h[0].at)).toBe('3 Oct, 20:00');
   });
 });

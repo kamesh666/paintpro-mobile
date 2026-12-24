@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -12,7 +12,7 @@ import { Banner } from '@/components/Chrome';
 
 /** Sign in — matches the "Sign in" artboard. */
 export default function SignInScreen() {
-  const { signIn, resetPassword } = useAuth();
+  const { signIn } = useAuth();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
@@ -31,13 +31,8 @@ export default function SignInScreen() {
     if (!r.ok) setError(r.error);
   };
 
-  const forgot = async () => {
-    setError(null);
-    if (!email.trim()) return setError('Enter your email first, then tap “Forgot password?”.');
-    const r = await resetPassword(email);
-    if (r.ok) setNotice('We sent a reset link to your email.');
-    else setError(r.error);
-  };
+  // Forgot password: an emailed code signs you in, then you choose a new password.
+  const forgot = () => router.push({ pathname: '/code', params: { mode: 'reset', email: email.trim() } });
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.surface }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -63,6 +58,8 @@ export default function SignInScreen() {
             <AppText variant="bodyMedium" tone="acc" style={{ fontSize: 14, fontFamily: font.semibold }}>Forgot password?</AppText>
           </Pressable>
           <Button title="Sign in" onPress={submit} loading={busy} full />
+          <Button title="Email me a sign-in code" icon="mail" variant="secondary" full
+            onPress={() => router.push({ pathname: '/code', params: { email: email.trim() } })} />
           <View style={styles.or}>
             <View style={[styles.rule, { backgroundColor: colors.line }]} />
             <AppText variant="caption">or</AppText>

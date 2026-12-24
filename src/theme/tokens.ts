@@ -38,6 +38,11 @@ export const light = {
   bannerBg: '#FDEFD9', bannerFg: '#9A4600',
   /** Tab bar ground (canvas --glass). */
   glass: 'rgba(255,255,255,0.92)',
+  /** Main call to action: the dark pill button (Airtel-style redesign). */
+  cta: '#1D1D1F',
+  onCta: '#FFFFFF',
+  /** Unselected tiles in a tile row, and the floating tab bar's ground. */
+  tile: '#E8EBF2',
   scrim: 'rgba(0,0,0,0.4)',
   shadow: '0px 1px 2px rgba(0,0,0,0.04), 0px 6px 20px rgba(0,0,0,0.05)',
   shadowLift: '0px 8px 18px rgba(0,0,0,0.12)',
@@ -76,6 +81,9 @@ export const dark: Palette = {
   shiftOffBg: '#3F1210', shiftOffLine: '#5C1F1B', shiftOffFg: '#FF6961',
   bannerBg: '#3A2700', bannerFg: '#FF9F0A',
   glass: 'rgba(28,28,30,0.94)',
+  cta: '#F5F5F7',
+  onCta: '#000000',
+  tile: '#2C2C2E',
   scrim: 'rgba(0,0,0,0.6)',
   shadow: '0px 0px 0px 1px rgba(255,255,255,0.06)',
   shadowLift: '0px 0px 0px 1px rgba(255,255,255,0.12)',
@@ -112,16 +120,16 @@ export const font = {
   bold: 'Inter_700Bold',
 } as const;
 
-/** Type scale from the Mobile app artboards. */
+/** Type scale from the Airtel-style redesign: 22 titles, 16 row titles, 15 body, 12 spaced capital labels, 11 tab labels. */
 export const type = {
-  largeTitle: { fontSize: 34, lineHeight: 41, fontFamily: font.bold, letterSpacing: -1 },
+  largeTitle: { fontSize: 22, lineHeight: 28, fontFamily: font.bold, letterSpacing: -0.4 },
   title: { fontSize: 22, lineHeight: 28, fontFamily: font.bold, letterSpacing: -0.4 },
   title2: { fontSize: 19, lineHeight: 24, fontFamily: font.bold, letterSpacing: -0.2 },
   title3: { fontSize: 17, lineHeight: 22, fontFamily: font.semibold },
   body: { fontSize: 15, lineHeight: 21, fontFamily: font.regular },
   bodyMedium: { fontSize: 15, lineHeight: 21, fontFamily: font.semibold },
   label: { fontSize: 13, lineHeight: 18, fontFamily: font.semibold },
-  section: { fontSize: 13, lineHeight: 18, fontFamily: font.semibold, textTransform: 'uppercase' as const, letterSpacing: 0.5 },
+  section: { fontSize: 12, lineHeight: 16, fontFamily: font.bold, textTransform: 'uppercase' as const, letterSpacing: 1 },
   figure: { fontSize: 26, lineHeight: 32, fontFamily: font.bold, letterSpacing: -0.8, fontVariant: ['tabular-nums'] as const },
   caption: { fontSize: 13, lineHeight: 18, fontFamily: font.regular },
   small: { fontSize: 11, lineHeight: 14, fontFamily: font.bold },

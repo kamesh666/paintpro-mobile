@@ -22,8 +22,8 @@ export function Screen({ children, scroll = true, contentGap = 16, ...rest }: { 
 }
 
 /**
- * Large-title header from the Mobile app artboards: optional back link or
- * uppercase date line above a 34 px bold title, right-side actions.
+ * Slim top bar from the Airtel-style redesign: optional back link, a small grey line
+ * above a 22 px bold title, and right-side actions (search, an outlined pill).
  */
 export function ScreenHeader({ title, subtitle, right, back, onBack }: {
   title: string; subtitle?: string; right?: ReactNode; back?: string; onBack?: () => void;
@@ -31,7 +31,7 @@ export function ScreenHeader({ title, subtitle, right, back, onBack }: {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.hd, { paddingTop: insets.top + 12 }]}>
+    <View style={[styles.hd, { paddingTop: insets.top + 8 }]}>
       {back ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${back}`} onPress={onBack ?? (() => router.back())}
           hitSlop={8} style={styles.backLink}>
@@ -41,7 +41,7 @@ export function ScreenHeader({ title, subtitle, right, back, onBack }: {
       ) : null}
       <View style={styles.hdRow}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          {subtitle ? <AppText variant="section" tone="ink3" numberOfLines={1}>{subtitle}</AppText> : null}
+          {subtitle ? <AppText variant="caption" tone="ink3" numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, fontFamily: font.medium }}>{subtitle}</AppText> : null}
           <AppText variant="largeTitle" accessibilityRole="header" numberOfLines={2}>{title}</AppText>
         </View>
         {right ? <View style={styles.hdRight}>{right}</View> : null}
@@ -145,9 +145,9 @@ export function Banner({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  hd: { paddingHorizontal: 20, paddingBottom: 6, gap: 6 },
-  hdRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  hdRight: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 6 },
+  hd: { paddingHorizontal: 20, paddingBottom: 2, gap: 4 },
+  hdRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
+  hdRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -8, alignSelf: 'flex-start', minHeight: 32 },
   modal: { paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', minHeight: 52 },
   modalSide: { width: 80, paddingHorizontal: 8, minHeight: touch, justifyContent: 'center' },

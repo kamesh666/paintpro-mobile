@@ -1,4 +1,5 @@
 /** Equipment: summary, list filters and transfer rules, as in PaintPro-Web storage.ts. */
+import { format } from 'date-fns';
 import type { Database } from '@shared/types/database';
 
 type T = Database['public']['Tables'];
@@ -79,16 +80,45 @@ export const openTransferFor = (transfers: TransferRow[], equipmentId: string) =
   transfers.filter((t) => t.equipment_id === equipmentId && t.status === 'In-Transit').sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 
 export type HistoryItem = { at: string; title: string; detail: string };
+/**
+ * A saved clock time as 24-hour "HH:mm". Mobile saves "20:05"; the web saves "08:05 PM";
+ * older rows may have seconds or nothing. Anything unreadable becomes midnight.
+ */
+export function clockTime(t: string | null | undefined): string {
+  const m = /^\s*(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*([ap]\.?m\.?)?\s*$/i.exec(t ?? '');
+  if (!m) return '00:00';
+  let h = Number(m[1]);
+  const min = Number(m[2]);
+  const half = m[3]?.[0].toLowerCase();
+  if (half === 'p' && h < 12) h += 12;
+  if (half === 'a' && h === 12) h = 0;
+  if (h > 23 || min > 59) return '00:00';
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/** "24 Dec, 20:05" for a history line; the raw text when it isn't a readable date. */
+export function historyWhen(at: string): string {
+  const d = new Date(at.length > 10 ? at.replace(' ', 'T') : `${at}T00:00`);
+  if (Number.isNaN(d.getTime())) return at;
+  return format(d, 'd MMM, HH:mm');
+}
+
+/** A stored timestamp as local "yyyy-MM-ddTHH:mm", so it sorts with the date + clock rows; raw text if unreadable. */
+function localStamp(ts: string): string {
+  const d = new Date(ts.replace(' ', 'T'));
+  return Number.isNaN(d.getTime()) ? ts : format(d, "yyyy-MM-dd'T'HH:mm");
+}
+
 export function equipmentHistory(equipmentId: string, transfers: TransferRow[], checks: CheckRow[]): HistoryItem[] {
   return [
     ...transfers.filter((t) => t.equipment_id === equipmentId).flatMap((t) => [
-      { at: `${t.transfer_date}T${t.transfer_time ?? '00:00'}`, title: `Sent from ${t.from_site_name ?? (t.from_location_type === 'Warehouse' ? 'depot' : t.from_location_type)}`,
+      { at: `${t.transfer_date}T${clockTime(t.transfer_time)}`, title: `Sent from ${t.from_site_name ?? (t.from_location_type === 'Warehouse' ? 'depot' : t.from_location_type)}`,
         detail: `to ${t.to_site_name ?? t.to_location_type}${t.dispatched_by_name ? ` · by ${t.dispatched_by_name}` : ''} · ${t.condition_on_dispatch}` },
-      ...(t.received_at ? [{ at: t.received_at, title: `Received at ${t.to_site_name ?? t.to_location_type}`,
+      ...(t.received_at ? [{ at: localStamp(t.received_at), title: `Received at ${t.to_site_name ?? t.to_location_type}`,
         detail: `${t.received_by_name ?? ''}${t.condition_on_receipt ? ` · ${t.condition_on_receipt}` : ''}${t.receipt_notes ? ` · ${t.receipt_notes}` : ''}` }] : []),
     ]),
     ...checks.filter((c) => c.equipment_id === equipmentId).map((c) => ({
-      at: `${c.date}T${c.time ?? '00:00'}`, title: c.event_type, detail: `${c.condition}${c.site_name ? ` · ${c.site_name}` : ''}${c.issues_reported ? ` · ${c.issues_reported}` : ''}`,
+      at: `${c.date}T${clockTime(c.time)}`, title: c.event_type, detail: `${c.condition}${c.site_name ? ` · ${c.site_name}` : ''}${c.issues_reported ? ` · ${c.issues_reported}` : ''}`,
     })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 }

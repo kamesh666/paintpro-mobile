@@ -11,3 +11,4 @@
   supabase functions deploy ai-estimate-measurements
   ```
   Until then the app says AI measuring isn't set up. Unlike the web route, it never returns made-up "fallback" sizes.
+- **Colour ideas** (`More → Colour ideas`): a room photo in, ranked colour schemes out, worked out on the phone. No AI service, key or internet, and the photo is not uploaded. `features/shades/photoLook.ts` decodes a 96 px copy with Skia, `colourEngine.ts` reads its light and main colours and scores schemes by rules, and `colourIdeas.ts` matches them to real shades. It is rules, not a trained model: it sees colours, not objects. Still to come: the web screen, opening a scheme in the visualiser, and recording which schemes people keep (needed to train a model).

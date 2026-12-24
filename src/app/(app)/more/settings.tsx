@@ -16,6 +16,7 @@ import { router } from 'expo-router';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Avatar, Card, Chip, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
+import { useTotpFactor } from '@/features/auth/mfa';
 import { NavBar, Screen, Segmented } from '@/components/Chrome';
 import { InviteSheet, MemberSheet } from '@/features/team/TeamSheets';
 import type { MemberRow } from '@/auth/workspace';
@@ -27,6 +28,7 @@ const entityLabel: Record<string, string> = {
 
 export default function SettingsScreen() {
   const ws = useWorkspace();
+  const mfa = useTotpFactor();
   const { signOut, can } = useAuth();
   const sync = useSync();
   const { colors, preference, setPreference } = useTheme();
@@ -88,6 +90,15 @@ export default function SettingsScreen() {
           <AppText variant="caption" style={{ paddingHorizontal: 20 }}>Name, mobile, email, GSTIN and bank details printed on every PDF.</AppText>
         </View>
       ) : null}
+
+      <View style={{ gap: 8 }}>
+        <SectionTitle title="Security" />
+        <ListGroup>
+          <ListRow title="Two-step verification" chevron onPress={() => router.push('/more/two-step')}
+            subtitle={mfa.data?.verified ? 'A code from your authenticator app after your password' : 'Recommended: protects pay and bank details'}
+            right={<Chip label={mfa.data?.verified ? 'On' : 'Off'} tone={mfa.data?.verified ? 'ok' : ws.role === 'Contractor' ? 'warn' : 'mute'} />} />
+        </ListGroup>
+      </View>
 
       <View style={{ gap: 8 }}>
         <SectionTitle title="Sync" />

@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/AppText';
 import { ActionBar, NavBar, Screen, ScreenHeader } from '@/components/Chrome';
 import { Button } from '@/components/Button';
-import { FilterChips, Segmented } from '@/components/Controls';
+import { FilterChips } from '@/components/Controls';
+import { PillAction, TileRow } from '@/components/Blocks';
+import type { IconName } from '@/components/Icon';
 import { EmptyState } from '@/components/Surfaces';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { OverviewTab } from '@/features/sites/tabs/OverviewTab';
@@ -17,7 +19,6 @@ import { BillingTab } from '@/features/sites/tabs/BillingTab';
 import { EstimateTab } from '@/features/sites/tabs/EstimateTab';
 import { PlannerTab } from '@/features/sites/tabs/PlannerTab';
 import { CrewTab } from '@/features/sites/tabs/CrewTab';
-import { font } from '@/theme/tokens';
 import { useRole } from '@/auth/AuthProvider';
 import { ScreenSkeleton } from '@/components/Skeleton';
 
@@ -32,11 +33,12 @@ const SECTIONS = {
   Photos: ['Photos'],
 } as const satisfies Record<string, readonly Tab[]>;
 type Section = keyof typeof SECTIONS;
+const SECTION_ICON: Record<Section, IconName> = { Overview: 'today', Work: 'workEntry', Money: 'pay', Photos: 'camera' };
 const sectionOf = (t: Tab) => (Object.keys(SECTIONS) as Section[]).find((k) => (SECTIONS[k] as readonly Tab[]).includes(t))!;
 
 /**
- * Project detail: back link, large title with Edit, four sections (Overview · Work · Money · Photos)
- * with sub-tabs, and a bottom action bar instead of the app tab bar. Billing and Estimate are
+ * Project detail: back link, title with an Edit pill, four section tiles (Overview · Work · Money ·
+ * Photos) with sub-tabs, and a bottom action bar instead of the app tab bar. Billing and Estimate are
  * contractor-only; shift-billed (Labour-Based) sites have no Stages, Planner or Estimate.
  */
 export default function SiteDetailScreen() {
@@ -70,18 +72,15 @@ export default function SiteDetailScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScreenHeader back="Projects" title={site.site_name} right={can('sites.manage') ? (
-        <Pressable onPress={() => router.push({ pathname: '/sites/edit', params: { id: site.id } })} accessibilityRole="button"
-          accessibilityLabel={`Edit ${site.site_name} details`} hitSlop={8}
-          style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: colors.wash2 }}>
-          <AppText tone="acc" style={{ fontFamily: font.semibold, fontSize: 15 }}>Edit</AppText>
-        </Pressable>
+        <PillAction label="Edit" icon="edit" accessibilityLabel={`Edit ${site.site_name} details`}
+          onPress={() => router.push({ pathname: '/sites/edit', params: { id: site.id } })} />
       ) : undefined} />
       <AppText variant="caption" style={{ paddingHorizontal: 20, marginTop: -4, paddingBottom: 10 }} numberOfLines={1}>
         {site.site_type}{site.address ? ` · ${site.address}` : ''} · {site.client_name}
       </AppText>
       <View style={{ paddingBottom: 10, gap: 10 }}>
-        <Segmented label="Project sections" value={section} onChange={goSection}
-          options={(Object.keys(SECTIONS) as Section[]).map((k) => ({ value: k, label: k }))} />
+        <TileRow label="Project sections" value={section} onPress={(k) => goSection(k as Section)}
+          tiles={(Object.keys(SECTIONS) as Section[]).map((k) => ({ key: k, label: k, icon: SECTION_ICON[k] }))} />
         {subTabs.length > 1 ? <FilterChips label={`${section} sections`} value={active} onChange={go} options={subTabs.map((t) => ({ value: t, label: t }))} /> : null}
       </View>
       <View style={{ flex: 1 }}>
