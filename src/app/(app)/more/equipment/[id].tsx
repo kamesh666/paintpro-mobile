@@ -17,7 +17,7 @@ import { OptionRow } from '@/components/Controls';
 import { NavBar, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
 import { activePainters } from '@/features/attendance/register';
-import { equipmentChip, equipmentHistory, openTransferFor, whereLine } from '@/features/equipment/logic';
+import { clockTime, equipmentChip, equipmentHistory, historyWhen, openTransferFor, whereLine } from '@/features/equipment/logic';
 import { ScreenSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
 
@@ -73,7 +73,7 @@ export default function EquipmentDetail() {
           <Card padded>
             <View style={{ gap: 12 }}>
               <AppText variant="title2" accessibilityRole="header">Receive it</AppText>
-              <AppText variant="caption">Sent {format(parseISO(`${open.transfer_date}T${open.transfer_time ?? '00:00'}`), 'd MMM, HH:mm')} from {open.from_site_name ?? 'depot'} by {open.dispatched_by_name ?? '—'} · condition {open.condition_on_dispatch}{open.transported_by_name ? ` · carried by ${open.transported_by_name}` : ''}</AppText>
+              <AppText variant="caption">Sent {historyWhen(`${open.transfer_date}T${clockTime(open.transfer_time)}`)} from {open.from_site_name ?? 'depot'} by {open.dispatched_by_name ?? '—'} · condition {open.condition_on_dispatch}{open.transported_by_name ? ` · carried by ${open.transported_by_name}` : ''}</AppText>
               <OptionRow label="Condition" options={SHORT_CONDITIONS.map(label)} value={label(cond)}
                 onChange={(l) => setCond(SHORT_CONDITIONS.find((c) => label(c) === l) ?? 'Good')} />
               <Field label="Note" value={note} onChangeText={setNote} placeholder="e.g. One rubber foot missing" />
@@ -92,7 +92,7 @@ export default function EquipmentDetail() {
           {history.length === 0 ? <AppText variant="caption" style={{ paddingHorizontal: 16 }}>No moves or checks yet.</AppText> : (
             <ListGroup>
               {history.slice(0, 20).map((h, i) => (
-                <ListRow key={i} title={h.title} subtitle={`${format(parseISO(h.at.length > 10 ? h.at : `${h.at}T00:00`), 'd MMM, HH:mm')} · ${h.detail}`} />
+                <ListRow key={i} title={h.title} subtitle={`${historyWhen(h.at)} · ${h.detail}`} />
               ))}
             </ListGroup>
           )}
