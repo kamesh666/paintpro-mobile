@@ -4,6 +4,7 @@ import Storage from '@/data/kvStore';
 import { supabase } from '@/data/supabase';
 import { queryClient } from '@/data/queryClient';
 import { clearLocalData } from '@/data/db';
+import { setStorageAccount } from '@/data/accountStore';
 import { buildOrgCode, orgIdFor, resolveWorkspace, type Workspace } from './workspace';
 import { can as roleCan, type Capability } from './permissions';
 import type { BusinessSetupFull } from '@/features/auth/signup';
@@ -45,6 +46,11 @@ const fail = (error: unknown): Result => ({
   error: error instanceof Error ? error.message : typeof error === 'string' ? error : 'Something went wrong. Try again.',
 });
 
+/** Whose workspace this phone has cached: the last account that was signed in and didn't sign out. */
+async function cachedUserId(): Promise<string | null> {
+  try { return (JSON.parse((await Storage.getItem(CACHE_KEY)) ?? 'null') as Workspace | null)?.userId ?? null; } catch { return null; }
+}
+
 async function loadWorkspace(session: Session): Promise<Workspace | null> {
   const userId = session.user.id;
   const email = session.user.email ?? '';
@@ -82,10 +88,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resolve = useCallback(async (s: Session | null) => {
     setSession(s);
     if (!s) {
+      setStorageAccount(null);
       setWorkspace(null);
       setStatus('signedOut');
       return;
     }
+    const lastUserId = await cachedUserId();
+    if (lastUserId && lastUserId !== s.user.id) {
+      // The last account's session ended without Sign out (it expired): its unsent entries and
+      // cached screens must not carry over to this one.
+      await Storage.removeItem(CACHE_KEY).catch(() => {});
+      await clearLocalData().catch(() => {});
+      queryClient.clear();
+    }
+    setStorageAccount(s.user.id, lastUserId === s.user.id);
     // Two-step verification on: nothing opens until the authenticator code is in.
     const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel().catch(() => null);
     if (aal?.data && aal.data.nextLevel === 'aal2' && aal.data.currentLevel !== 'aal2') {

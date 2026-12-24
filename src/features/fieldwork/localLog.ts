@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import Storage from '@/data/kvStore';
+import { useCallback } from 'react';
+import { accountStore } from '@/data/accountStore';
 import { newId } from '@/data/ids';
 
 /**
@@ -23,26 +23,11 @@ type Logs = {
   snags: Snag[];
 };
 
-const KEY = 'paintpro.fieldLog.v1';
 const empty: Logs = { workEntries: [], dailyReports: [], checks: {}, snags: [] };
-let memory: Logs | null = null;
-const listeners = new Set<(l: Logs) => void>();
-
-function read(): Logs {
-  if (memory) return memory;
-  try { memory = { ...empty, ...(JSON.parse(Storage.getItemSync(KEY) ?? '{}') as Partial<Logs>) }; } catch { memory = { ...empty }; }
-  return memory!;
-}
-
-function write(next: Logs) {
-  memory = next;
-  Storage.setItem(KEY, JSON.stringify(next)).catch(() => {});
-  listeners.forEach((l) => l(next));
-}
+const { read, write, use: useStored } = accountStore<Logs>('paintpro.fieldLog.v1', (saved) => ({ ...empty, ...saved }));
 
 export function useFieldLog() {
-  const [logs, setLogs] = useState<Logs>(read);
-  useEffect(() => { listeners.add(setLogs); return () => { listeners.delete(setLogs); }; }, []);
+  const logs = useStored();
   const update = useCallback((fn: (l: Logs) => Logs) => write(fn(read())), []);
   return {
     logs,

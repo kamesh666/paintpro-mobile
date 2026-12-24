@@ -51,13 +51,44 @@ export async function enqueue(
   return row;
 }
 
+/**
+ * Tables where two different ids can still be the same record on the server (one mark per worker
+ * per day, one report per site per day), and the fields that say so.
+ */
+const SAME_RECORD: Record<string, string[]> = {
+  attendance: ['labour_id', 'date'],
+  crew_assignments: ['date'],
+  daily_reports: ['site_id', 'date'],
+};
+
+/** Must `later` wait for `earlier`? Yes for the same record, or when it points at the earlier one (a cost on a new site). */
+export function mustFollow(later: OutboxItem, earlier: OutboxItem): boolean {
+  const id = earlier.payload.id;
+  if (id != null && Object.values(later.payload).includes(id)) return true;
+  const fields = later.entity === earlier.entity ? SAME_RECORD[later.entity] : undefined;
+  return !!fields && fields.every((f) => later.payload[f] != null && later.payload[f] === earlier.payload[f]);
+}
+
+/**
+ * `sent` reached the server, so an older failed write of the same row is out of date: retrying it
+ * from Settings would put the old values back. Kept if it holds anything `sent` didn't cover.
+ */
+async function dropOutdated(store: OutboxStore, sent: OutboxItem) {
+  if (sent.payload.id == null) return;
+  for (const f of await store.listFailed()) {
+    if (f.entity !== sent.entity || f.payload.id !== sent.payload.id || f.created_at > sent.created_at) continue;
+    const covered = sent.op === 'delete' || (f.op !== 'delete' && !f.file && Object.keys(f.payload).every((k) => k in sent.payload));
+    if (covered) await store.remove(f.id);
+  }
+}
+
 export type FlushResult = { done: number; failed: number; retrying: number; stoppedEarly: boolean };
 
 /**
  * Sends due items oldest first. Upserts on `id`, so replaying an item is harmless.
  * - permanent error → item kept as failed (shown in Settings → Sync)
- * - transient error → retry later with backoff, and stop: the network is probably down,
- *   and later items for the same rows must not overtake this one.
+ * - transient error → retry later with backoff, and stop: the network is probably down
+ * - while an item waits for its retry, later items for the same record wait behind it; others go ahead
  */
 export async function flushOutbox(
   store: OutboxStore,
@@ -65,9 +96,13 @@ export async function flushOutbox(
   now: () => number = Date.now,
 ): Promise<FlushResult> {
   const result: FlushResult = { done: 0, failed: 0, retrying: 0, stoppedEarly: false };
-  const due = await store.listDue(now());
+  const waiting: OutboxItem[] = [];
 
-  for (const item of due) {
+  for (const item of await store.listQueue()) {
+    if (item.next_attempt_at > now() || waiting.some((w) => mustFollow(item, w))) {
+      waiting.push(item);
+      continue;
+    }
     try {
       let current = item;
       if (current.file) {
@@ -78,6 +113,7 @@ export async function flushOutbox(
       }
       await transport.apply(current);
       await store.remove(current.id);
+      await dropOutdated(store, current);
       result.done += 1;
     } catch (err) {
       const e = toSyncError(err);

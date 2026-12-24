@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import Storage from '@/data/kvStore';
+import { useCallback } from 'react';
+import { accountStore } from '@/data/accountStore';
 
 export const MAX_PINS = 4;
 export type FavState = { pins: string[]; opens: Record<string, number> };
@@ -23,23 +23,10 @@ export function togglePin(pins: string[], key: string, max = MAX_PINS): string[]
 }
 
 // --- Kept on this phone ---
-const KEY = 'paintpro.moreFavourites.v1';
-let state: FavState | null = null;
-const listeners = new Set<(s: FavState) => void>();
-function read(): FavState {
-  if (state) return state;
-  try { state = { pins: [], opens: {}, ...(JSON.parse(Storage.getItemSync(KEY) ?? '{}') as Partial<FavState>) }; } catch { state = { pins: [], opens: {} }; }
-  return state!;
-}
-function write(next: FavState) {
-  state = next;
-  Storage.setItem(KEY, JSON.stringify(next)).catch(() => {});
-  listeners.forEach((l) => l(next));
-}
+const { read, write, use: useStored } = accountStore<FavState>('paintpro.moreFavourites.v1', (saved) => ({ pins: [], opens: {}, ...saved }));
 
 export function useFavourites() {
-  const [s, setS] = useState<FavState>(read);
-  useEffect(() => { listeners.add(setS); return () => { listeners.delete(setS); }; }, []);
+  const s = useStored();
   const toggle = useCallback((key: string) => write({ ...read(), pins: togglePin(read().pins, key) }), []);
   const setPins = useCallback((pins: string[]) => write({ ...read(), pins }), []);
   const opened = useCallback((key: string) => { const cur = read(); write({ ...cur, opens: { ...cur.opens, [key]: (cur.opens[key] ?? 0) + 1 } }); }, []);

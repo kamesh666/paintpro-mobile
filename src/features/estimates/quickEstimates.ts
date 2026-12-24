@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import Storage from '@/data/kvStore';
+import { useCallback } from 'react';
+import { accountStore } from '@/data/accountStore';
 import { newId } from '@/data/ids';
 import type { MeasurementCategory } from '@shared/types';
 import { calculateMeasurementTotals } from '@/features/sites/estimate';
@@ -23,21 +23,7 @@ export type QuickEstimate = {
   updatedAt: string;
 };
 
-const KEY = 'paintpro.quickEstimates.v1';
-let memory: QuickEstimate[] | null = null;
-const listeners = new Set<(l: QuickEstimate[]) => void>();
-
-function read(): QuickEstimate[] {
-  if (memory) return memory;
-  try { memory = JSON.parse(Storage.getItemSync(KEY) ?? '[]') as QuickEstimate[]; } catch { memory = []; }
-  return memory!;
-}
-
-function write(next: QuickEstimate[]) {
-  memory = next;
-  Storage.setItem(KEY, JSON.stringify(next)).catch(() => {});
-  listeners.forEach((l) => l(next));
-}
+const { read, write, use: useStored } = accountStore<QuickEstimate[]>('paintpro.quickEstimates.v1', (saved) => saved ?? []);
 
 /** Next quote number for the day: Q-YYMMDD-01, -02 … */
 export function nextQuoteNumber(existing: Pick<QuickEstimate, 'number'>[], now: Date): string {
@@ -51,8 +37,7 @@ export const quickTotals = (q: Pick<QuickEstimate, 'categories' | 'discount' | '
   calculateMeasurementTotals({ categories: q.categories, discount_amount: q.discount, tax_percent: q.tax });
 
 export function useQuickEstimates() {
-  const [list, setList] = useState<QuickEstimate[]>(read);
-  useEffect(() => { listeners.add(setList); return () => { listeners.delete(setList); }; }, []);
+  const list = useStored();
 
   const create = useCallback((): QuickEstimate => {
     const now = new Date();

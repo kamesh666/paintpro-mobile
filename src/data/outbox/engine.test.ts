@@ -114,13 +114,96 @@ describe('flushOutbox', () => {
     const r = await flushOutbox(store, srv.transport, () => 1000);
     expect(r).toMatchObject({ done: 0, retrying: 1, stoppedEarly: true });
     expect(srv.calls).toHaveLength(1); // the second item did not overtake the first
-    expect((await store.listDue(1000))).toHaveLength(1); // o1 not due until 1000 + 2000
-    expect((await store.listDue(3000)).map((i) => i.id)).toEqual(['o1', 'o2']);
+    expect((await store.listQueue()).map((i) => i.next_attempt_at)).toEqual([3000, 2]); // o1 waits 2 s
 
     srv.fail(null);
     const again = await flushOutbox(store, srv.transport, () => 3000);
     expect(again.done).toBe(2);
     expect(await store.counts()).toEqual({ pending: 0, failed: 0 });
+  });
+
+  describe('while an earlier write waits for its retry', () => {
+    /** o1 fails once at t=0, so it isn't due again until t=2000. */
+    async function withWaiting(payload: Record<string, unknown>) {
+      const store = new MemoryOutboxStore();
+      const srv = fakeServer();
+      await enqueue(store, { entity: 'attendance', op: 'upsert', payload }, { id: 'o1', now: 0 });
+      srv.fail(new SyncError('Network request failed', 'transient'));
+      await flushOutbox(store, srv.transport, () => 0);
+      srv.fail(null);
+      srv.calls.length = 0;
+      return { store, srv };
+    }
+
+    it('a newer edit of the same row waits, so the old one cannot overwrite it', async () => {
+      const { store, srv } = await withWaiting(attendance());
+      await enqueue(store, { entity: 'attendance', op: 'upsert', payload: attendance({ shift_count: 0.5, wage_for_day: 400 }) }, { id: 'o2', now: 100 });
+      await flushOutbox(store, srv.transport, () => 100);
+      expect(srv.calls).toHaveLength(0);
+      await flushOutbox(store, srv.transport, () => 2000);
+      expect(srv.calls.map((c) => c.id)).toEqual(['o1', 'o2']);
+      expect(srv.tables.get('attendance')!.get('att-1')).toMatchObject({ shift_count: 0.5, wage_for_day: 400 });
+    });
+
+    it('a delete waits too, so the row does not come back', async () => {
+      const { store, srv } = await withWaiting(attendance());
+      await enqueue(store, { entity: 'attendance', op: 'delete', payload: { id: 'att-1' } }, { id: 'o2', now: 100 });
+      await flushOutbox(store, srv.transport, () => 100);
+      await flushOutbox(store, srv.transport, () => 2000);
+      expect(srv.tables.get('attendance')!.size).toBe(0);
+    });
+
+    it('a new row for the same worker and day waits, and so does what follows it', async () => {
+      const { store, srv } = await withWaiting(attendance());
+      await enqueue(store, { entity: 'attendance', op: 'upsert', payload: attendance({ id: 'att-2' }) }, { id: 'o2', now: 100 });
+      await enqueue(store, { entity: 'attendance', op: 'delete', payload: { id: 'att-2' } }, { id: 'o3', now: 101 });
+      await flushOutbox(store, srv.transport, () => 200);
+      expect(srv.calls).toHaveLength(0);
+    });
+
+    it('unrelated entries go ahead', async () => {
+      const { store, srv } = await withWaiting(attendance());
+      await enqueue(store, { entity: 'attendance', op: 'upsert', payload: attendance({ id: 'att-9', labour_id: 'lab-9' }) }, { id: 'o2', now: 100 });
+      await flushOutbox(store, srv.transport, () => 100);
+      expect(srv.calls.map((c) => c.id)).toEqual(['o2']);
+    });
+
+    it('an entry that points at the waiting row waits for it', async () => {
+      const store = new MemoryOutboxStore();
+      const srv = fakeServer();
+      await enqueue(store, { entity: 'new_sites', op: 'upsert', payload: { id: 'site-7' } }, { id: 'o1', now: 0 });
+      srv.fail(new SyncError('503', 'transient', 503));
+      await flushOutbox(store, srv.transport, () => 0);
+      srv.fail(null);
+      srv.calls.length = 0;
+      await enqueue(store, { entity: 'attendance', op: 'upsert', payload: attendance({ site_id: 'site-7' }) }, { id: 'o2', now: 100 });
+      await flushOutbox(store, srv.transport, () => 100);
+      expect(srv.calls).toHaveLength(0);
+    });
+  });
+
+  it('drops an older failed write once a newer one of the same row is in, so Retry cannot undo it', async () => {
+    const store = new MemoryOutboxStore();
+    const srv = fakeServer();
+    await enqueue(store, { entity: 'attendance', op: 'upsert', payload: attendance() }, { id: 'o1', now: 1 });
+    srv.fail(new SyncError('bad', 'permanent', 400));
+    await flushOutbox(store, srv.transport, () => 10);
+    srv.fail(null);
+    await enqueue(store, { entity: 'attendance', op: 'upsert', payload: attendance({ shift_count: 0.5 }) }, { id: 'o2', now: 20 });
+    await flushOutbox(store, srv.transport, () => 20);
+    expect(await store.counts()).toEqual({ pending: 0, failed: 0 });
+  });
+
+  it('keeps a failed write that holds something the newer one did not', async () => {
+    const store = new MemoryOutboxStore();
+    const srv = fakeServer();
+    await enqueue(store, { entity: 'attendance', op: 'upsert', payload: attendance() }, { id: 'o1', now: 1 });
+    srv.fail(new SyncError('bad', 'permanent', 400));
+    await flushOutbox(store, srv.transport, () => 10);
+    srv.fail(null);
+    await enqueue(store, { entity: 'attendance', op: 'update', payload: { id: 'att-1', notes: 'late' } }, { id: 'o2', now: 20 });
+    await flushOutbox(store, srv.transport, () => 20);
+    expect((await store.counts()).failed).toBe(1);
   });
 
   it('uploads the photo first, then writes the row with the storage path', async () => {
