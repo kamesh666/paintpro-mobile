@@ -90,7 +90,7 @@ export default function MoreScreen() {
         );
       })}
 
-      <Sheet visible={editing} onClose={() => setEditing(false)} title="Pinned tools">
+      <Sheet scroll visible={editing} onClose={() => setEditing(false)} title="Pinned tools">
         <View style={{ gap: 10 }}>
           <AppText variant="caption">Pinned tools sit at the top of More. Up to {MAX_PINS}; pinning another takes off the oldest.</AppText>
           <ListGroup>

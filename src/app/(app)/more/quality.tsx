@@ -116,7 +116,7 @@ function SnagSheet({ visible, onClose, sites, onSave }: {
   const [site, setSite] = useState<string | null>(null);
   const pick = sites.find((s) => s.name === site) ?? sites[0];
   return (
-    <Sheet visible={visible} onClose={onClose} title="Report a snag">
+    <Sheet scroll visible={visible} onClose={onClose} title="Report a snag">
       {sites.length > 1 ? <OptionRow label="Project" options={sites.map((s) => s.name)} value={pick?.name ?? ''} onChange={setSite} /> : null}
       <Field label="What's wrong" value={title} onChangeText={setTitle} placeholder="Hairline crack above window" />
       <Field label="Where" value={where} onChangeText={setWhere} placeholder="First floor · bedroom 2" />

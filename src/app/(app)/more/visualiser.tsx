@@ -245,7 +245,7 @@ function SaveSheet({ visible, onClose, snapshot, caption, onDone }: {
     onClose();
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="Save to a site">
+    <Sheet scroll visible={visible} onClose={onClose} title="Save to a site">
       {!allowed ? <Banner>Your role can't add site photos.</Banner>
         : !ready ? <Banner>Site photos turn on after the photo storage update is applied to the database. You can still share the picture.</Banner>
         : ongoing.length === 0 ? <AppText variant="caption">No ongoing sites.</AppText>

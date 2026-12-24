@@ -175,7 +175,7 @@ export default function SignUpScreen() {
         </View>
       </ScrollView>
 
-      <Sheet visible={tradeOpen} onClose={() => setTradeOpen(false)} title="Main trade">
+      <Sheet scroll visible={tradeOpen} onClose={() => setTradeOpen(false)} title="Main trade">
         <View style={{ gap: 2 }}>
           {TRADES.map((t) => {
             const on = t.code === b.tradeCode;

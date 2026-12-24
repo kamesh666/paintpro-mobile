@@ -94,7 +94,7 @@ function ShadeSheet({ shade, all, onClose, saved, siteName, onToggle, onPick }: 
   const close = useMemo(() => (shade ? findClosestInOtherBrands(shade, all).slice(0, 4) : []), [shade, all]);
   if (!shade) return <Sheet visible={false} onClose={onClose}><View /></Sheet>;
   return (
-    <Sheet visible onClose={onClose}>
+    <Sheet scroll visible onClose={onClose}>
       <View style={[styles.big, { backgroundColor: shade.hex, borderColor: colors.line }]}>
         <AppText style={{ color: textColourFor(shade.hex), fontSize: 20, fontFamily: font.semibold }}>{shade.name}</AppText>
         <AppText style={{ color: textColourFor(shade.hex), fontSize: 13 }}>{shade.brand} · {shade.code} · {shade.hex}</AppText>
