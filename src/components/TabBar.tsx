@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSegments } from 'expo-router';
+import { StackActions } from 'expo-router/react-navigation';
 import { hidesTabBar, isHiddenTab } from './tabHidden';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/tabs';
@@ -44,7 +45,14 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               accessibilityLabel={label}
               onPress={() => {
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+                if (event.defaultPrevented) return;
+                // More is a menu: its tab always opens the menu, not the last tool left open there
+                // (tools opened from Today's tiles live on the More tab too).
+                if (!focused) navigateToTab(route.key);
+                if (name === 'more') {
+                  const stack = (route as { state?: { key?: string; index?: number } }).state;
+                  if (stack?.key && (stack.index ?? 0) > 0) descriptors[route.key].navigation.dispatch({ ...StackActions.popToTop(), target: stack.key });
+                }
               }}
               style={[styles.item, focused && { backgroundColor: colors.surface, boxShadow: '0px 2px 8px rgba(0,0,0,0.10)' }]}
             >
