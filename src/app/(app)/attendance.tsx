@@ -156,7 +156,7 @@ export default function AttendanceScreen() {
     const sub = `${l.role} · ${formatINR(d.shift > 0 ? d.wage : l.daily_wage)}${d.customWage ? ' (edited)' : ''}${d.notes ? ' · note' : ''}`;
     const place = placeLabel(d.siteId, d.stageId);
     return (
-      <View style={[styles.rowWrap, { backgroundColor: colors.surface, borderBottomColor: colors.rowLine }]}>
+      <View style={[styles.rowWrap, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
         <View style={styles.row}>
           <Pressable style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }} onPress={() => setEditRow(l)}
             accessibilityRole="button" accessibilityLabel={`${l.name}, ${sub}. Edit wage or note`}>
@@ -387,10 +387,10 @@ const styles = StyleSheet.create({
   weekRow: { flexDirection: 'row', alignItems: 'center' },
   weekBtn: { width: 32, height: 58, alignItems: 'center', justifyContent: 'center' },
   tools: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
-  picker: { flex: 1, minHeight: 40, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rowWrap: { paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, gap: 6 },
+  picker: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowWrap: { marginHorizontal: 16, marginBottom: 10, paddingLeft: 18, paddingRight: 10, paddingVertical: 8, borderRadius: 30, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_ROW - 16 },
-  place: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 10, borderRadius: radius.control, borderWidth: 1 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, marginBottom: 4 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 1 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 56, borderRadius: radius.control },
   offIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

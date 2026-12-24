@@ -21,9 +21,9 @@ type Props = {
 export function Button({ title, onPress, variant = 'primary', icon, disabled, loading, full, compact, accessibilityHint, style }: Props) {
   const { colors } = useTheme();
   const inactive = disabled || loading;
-  // Secondary sits on a grey fill and destructive on a red tint, as on the Quality artboard's "Send back".
-  const fg = variant === 'primary' ? colors.onAcc : variant === 'destructive' ? colors.chipBadFg : variant === 'ghost' ? colors.accInk : colors.ink;
-  const bg = variant === 'primary' ? colors.acc : variant === 'destructive' ? colors.chipBadBg : variant === 'ghost' ? 'transparent' : colors.wash2;
+  // Primary is the dark pill from the redesign; secondary sits on a grey fill and destructive on a red tint.
+  const fg = variant === 'primary' ? colors.onCta : variant === 'destructive' ? colors.chipBadFg : variant === 'ghost' ? colors.accInk : colors.ink;
+  const bg = variant === 'primary' ? colors.cta : variant === 'destructive' ? colors.chipBadBg : variant === 'ghost' ? 'transparent' : colors.wash2;
 
   return (
     <Pressable
@@ -44,7 +44,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, lo
       ) : (
         <View style={styles.row}>
           {icon ? <Icon name={icon} size={20} color={fg} /> : null}
-          <AppText variant="bodyMedium" style={{ color: fg, fontFamily: font.semibold, fontSize: compact ? 14 : 17, lineHeight: compact ? 18 : 22 }}>
+          <AppText variant="bodyMedium" style={{ color: fg, fontFamily: font.bold, fontSize: compact ? 14 : 16, lineHeight: compact ? 18 : 21 }}>
             {title}
           </AppText>
         </View>
@@ -54,7 +54,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, lo
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: 50, borderRadius: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  base: { minHeight: 50, borderRadius: 999, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   compact: { minHeight: 36, borderRadius: radius.chip, paddingHorizontal: 14 },
   full: { alignSelf: 'stretch' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },

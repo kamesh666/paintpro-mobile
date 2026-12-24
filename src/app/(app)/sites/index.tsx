@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 import { router } from 'expo-router';
 import { useRole } from '@/auth/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
 import { AppText } from '@/components/AppText';
-import { FilterChips, SearchField } from '@/components/Controls';
+import { SearchField } from '@/components/Controls';
+import { PillAction, PillRow, TileRow } from '@/components/Blocks';
+import { font } from '@/theme/tokens';
 import { Screen, ScreenHeader } from '@/components/Chrome';
-import { Icon } from '@/components/Icon';
 import { Ring } from '@/components/Ring';
-import { Card, Chip, EmptyState } from '@/components/Surfaces';
+import { Chip, EmptyState } from '@/components/Surfaces';
 import { barTone } from '@/features/sites/logic';
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { ListSkeleton } from '@/components/Skeleton';
@@ -17,8 +18,8 @@ import { ListSkeleton } from '@/components/Skeleton';
 type Filter = 'Ongoing' | 'On Hold' | 'Completed' | 'all';
 
 /**
- * Projects — the "Projects" artboard: search, status pills, and a card per site
- * with a progress ring (stages done, or budget used when a site has no stages).
+ * Projects — the Projects artboard of the redesign: search, status tiles with counts, and a pill
+ * row per site with a progress ring (stages done, or budget used when a site has no stages).
  */
 export default function ProjectsScreen() {
   const { colors } = useTheme();
@@ -35,25 +36,21 @@ export default function ProjectsScreen() {
 
   return (
     <Screen contentGap={12} refreshControl={<RefreshControl refreshing={data.isRefetching} onRefresh={data.refetch} />}>
-      <ScreenHeader title="Projects" right={can('sites.manage') ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="New project" onPress={() => router.push('/sites/new')}
-          style={({ pressed }) => [styles.add, { backgroundColor: colors.acc, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
-          <Icon name="plus" size={20} color={colors.onAcc} strokeWidth={2.4} />
-        </Pressable>
-      ) : null} />
+      <ScreenHeader title="Projects" subtitle={`${count('Ongoing')} running · ${count('On Hold')} paused`}
+        right={can('sites.manage') ? <PillAction label="New" accessibilityLabel="New project" onPress={() => router.push('/sites/new')} /> : null} />
       <View style={{ paddingHorizontal: 16 }}>
         <SearchField value={q} onChange={setQ} placeholder="Search" />
       </View>
-      <FilterChips label="Project status" value={filter} onChange={setFilter} options={[
-        { value: 'Ongoing', label: `Ongoing ${count('Ongoing')}` },
-        { value: 'On Hold', label: `Paused ${count('On Hold')}` },
-        { value: 'Completed', label: `Completed ${count('Completed')}` },
-        { value: 'all', label: 'All' },
+      <TileRow label="Project status" value={filter} onPress={(k) => setFilter(k as Filter)} tiles={[
+        { key: 'Ongoing', label: 'Running', icon: 'sites', badge: String(count('Ongoing')) },
+        { key: 'On Hold', label: 'Paused', icon: 'alert', badge: String(count('On Hold')) },
+        { key: 'Completed', label: 'Done', icon: 'check', badge: String(count('Completed')) },
+        { key: 'all', label: 'All', icon: 'grid' },
       ]} />
       {data.isPending && data.sites.length === 0 ? <ListSkeleton rows={6} label="Loading projects" />
         : data.isError ? <EmptyState title="Couldn't load projects" body="Connect once to load them; after that they open offline." />
         : rows.length === 0 ? <EmptyState title={q ? 'No projects match.' : filter === 'all' ? 'No projects yet' : `No ${filter === 'On Hold' ? 'paused' : filter.toLowerCase()} projects`}
-            body={!q && filter !== 'Completed' && can('sites.manage') ? 'Tap + to add a project.' : undefined} />
+            body={!q && filter !== 'Completed' && can('sites.manage') ? 'Tap New to add a project.' : undefined} />
         : rows.map((s) => {
           const x = data.bySite.get(s.id);
           const byStages = !!x && x.stagesTotal > 0;
@@ -70,29 +67,18 @@ export default function ProjectsScreen() {
             : x && x.money.budget > 0 && data.seesMoney ? `${formatINR(x.money.spent)} of ${formatINR(x.money.budget)} used`
             : s.client_name;
           return (
-            <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.site_name}, ${status.label}, ${pct}% ${byStages ? 'complete' : 'of budget used'}`}
-              onPress={() => router.push({ pathname: '/sites/[id]', params: { id: s.id } })}
-              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-              <Card padded style={styles.card}>
-                <Ring pct={pct} color={ring} />
-                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <AppText variant="title3" numberOfLines={1}>{s.site_name}</AppText>
-                  <AppText variant="caption" numberOfLines={1}>{stageLine}</AppText>
-                  <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingTop: 2 }}>
-                    <Chip label={status.label} tone={status.tone} />
-                    <AppText variant="caption" style={{ fontSize: 12 }}>{x?.todayPainters ?? 0} on site</AppText>
-                  </View>
-                </View>
-                <AppText variant="title3" numeric style={{ fontSize: 18 }}>{pct}%</AppText>
-              </Card>
-            </Pressable>
+            <View key={s.id} style={{ paddingHorizontal: 16 }}>
+              <PillRow title={s.site_name} subtitle={`${stageLine} · ${x?.todayPainters ?? 0} on site`} chevron={false}
+                accessibilityLabel={`${s.site_name}, ${status.label}, ${pct}% ${byStages ? 'complete' : 'of budget used'}`}
+                onPress={() => router.push({ pathname: '/sites/[id]', params: { id: s.id } })}
+                left={<View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ring pct={pct} color={ring} size={44} stroke={5} />
+                  <AppText numeric style={{ position: 'absolute', fontSize: 11, lineHeight: 14, fontFamily: font.bold }}>{pct}%</AppText>
+                </View>}
+                right={<Chip label={status.label} tone={status.tone} />} />
+            </View>
           );
         })}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  add: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-});

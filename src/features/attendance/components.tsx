@@ -6,7 +6,7 @@ import { font, radius, touch } from '@/theme/tokens';
 import { AppText } from '@/components/AppText';
 import { SHIFT_OPTIONS, type Shift } from './register';
 
-/** Mon–Sun day strip (canvas `.strip` / `.day`). Future days are disabled. */
+/** Mon–Sun day strip: white rounded day cards, the chosen day dark (redesign). Future days are disabled. */
 export function DayStrip({ weekStart, selected, onSelect }: { weekStart: Date; selected: Date; onSelect: (d: Date) => void }) {
   const { colors } = useTheme();
   const today = startOfDay(new Date());
@@ -19,9 +19,9 @@ export function DayStrip({ weekStart, selected, onSelect }: { weekStart: Date; s
         return (
           <Pressable key={d.toISOString()} disabled={future} onPress={() => onSelect(d)}
             accessibilityRole="tab" accessibilityState={{ selected: on, disabled: future }} accessibilityLabel={format(d, 'EEEE d MMMM')}
-            style={[styles.day, { backgroundColor: on ? colors.acc : colors.surface, borderColor: on ? colors.acc : colors.line, opacity: future ? 0.4 : 1 }]}>
-            <AppText style={{ fontSize: 12, lineHeight: 16, color: on ? colors.accWash : colors.ink3 }}>{format(d, 'EEE')}</AppText>
-            <AppText numeric style={{ fontSize: 17, lineHeight: 22, fontFamily: font.bold, color: on ? colors.onAcc : colors.ink }}>{format(d, 'd')}</AppText>
+            style={[styles.day, { backgroundColor: on ? colors.cta : colors.surface, opacity: future ? 0.4 : 1, boxShadow: on ? undefined : colors.shadow }]}>
+            <AppText style={{ fontSize: 12, lineHeight: 16, fontFamily: on ? font.semibold : font.medium, color: on ? colors.onCta : colors.ink3 }}>{format(d, 'EEE')}</AppText>
+            <AppText numeric style={{ fontSize: 18, lineHeight: 23, fontFamily: font.bold, color: on ? colors.onCta : colors.ink }}>{format(d, 'd')}</AppText>
           </Pressable>
         );
       })}
@@ -55,10 +55,10 @@ export const ShiftChips = memo(function ShiftChips({ name, value, onChange }: { 
 });
 
 const styles = StyleSheet.create({
-  strip: { gap: 6, paddingHorizontal: 16 },
-  day: { width: 46, height: 58, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  strip: { gap: 8, paddingHorizontal: 16 },
+  day: { width: 48, height: 62, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   shifts: { flexDirection: 'row', gap: 4 },
-  chip: { minWidth: 34, height: 36, paddingHorizontal: 6, borderRadius: radius.control, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  chip: { minWidth: 36, height: 36, paddingHorizontal: 8, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
 
 export const MIN_ROW = Math.max(64, touch);

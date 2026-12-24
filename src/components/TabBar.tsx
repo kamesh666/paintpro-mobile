@@ -17,7 +17,7 @@ const icons: Record<string, IconName> = {
   more: 'more',
 };
 
-/** Bottom tab bar from the Mobile app artboards: translucent ground, hairline top, blue active tab, 11 px labels. */
+/** Floating bottom bar from the Airtel-style redesign: rounded grey bar, the active tab in a raised white capsule, 11 px labels. */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -26,40 +26,43 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   if (hidesTabBar(segments)) return null;
 
   return (
-    <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.glass, borderTopColor: colors.line, paddingBottom: Math.max(insets.bottom, 8) }]}>
-      {state.routes.map((route, index) => {
-        const { options } = descriptors[route.key];
-        if (isHiddenTab(options)) return null;
-        const focused = state.index === index;
-        const name = route.name.split('/')[0];
-        const label = typeof options.title === 'string' ? options.title : name;
-        const tint = focused ? colors.acc : colors.ink3;
+    <View style={[styles.wrap, { backgroundColor: colors.canvas, paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.tile, boxShadow: '0px 6px 20px rgba(0,0,0,0.08)' }]}>
+        {state.routes.map((route, index) => {
+          const { options } = descriptors[route.key];
+          if (isHiddenTab(options)) return null;
+          const focused = state.index === index;
+          const name = route.name.split('/')[0];
+          const label = typeof options.title === 'string' ? options.title : name;
+          const tint = focused ? colors.acc : colors.ink2;
 
-        return (
-          <Pressable
-            key={route.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: focused }}
-            accessibilityLabel={label}
-            onPress={() => {
-              const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-              if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-            }}
-            style={styles.item}
-          >
-            <Icon name={icons[name] ?? 'more'} size={24} color={tint} strokeWidth={focused ? 2.2 : 1.8} />
-            <AppText variant="small" maxFontSizeMultiplier={1.2}
-              style={{ fontSize: 11, lineHeight: 14, color: tint, fontFamily: font.semibold }}>
-              {label}
-            </AppText>
-          </Pressable>
-        );
-      })}
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={label}
+              onPress={() => {
+                const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+              }}
+              style={[styles.item, focused && { backgroundColor: colors.surface, boxShadow: '0px 2px 8px rgba(0,0,0,0.10)' }]}
+            >
+              <Icon name={icons[name] ?? 'more'} size={22} color={tint} strokeWidth={focused ? 2.2 : 1.9} />
+              <AppText variant="small" maxFontSizeMultiplier={1.2} numberOfLines={1}
+                style={{ fontSize: 11, lineHeight: 14, color: tint, fontFamily: focused ? font.bold : font.semibold }}>
+                {label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', paddingTop: 8, paddingHorizontal: 6, borderTopWidth: StyleSheet.hairlineWidth },
-  item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48 },
+  wrap: { paddingHorizontal: 12, paddingTop: 6 },
+  bar: { flexDirection: 'row', alignItems: 'center', height: 66, borderRadius: 26, paddingHorizontal: 6 },
+  item: { flex: 1, height: 54, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 3 },
 });

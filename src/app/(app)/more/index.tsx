@@ -5,7 +5,8 @@ import { router } from 'expo-router';
 import { useRole, useWorkspace } from '@/auth/AuthProvider';
 import { initials } from '@/auth/workspace';
 import { useTheme } from '@/theme/ThemeProvider';
-import { font, radius } from '@/theme/tokens';
+import { radius } from '@/theme/tokens';
+import { PillList, PillRow } from '@/components/Blocks';
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
 import { Screen, ScreenHeader } from '@/components/Chrome';
@@ -16,8 +17,8 @@ import { moduleGroups, type ModuleTile } from '@/features/more/modules';
 import { MAX_PINS, favourites, useFavourites } from '@/features/more/favourites';
 
 /**
- * More — the "More" artboard: business card on top, your pinned (or most used) tools, then
- * coloured tiles three to a row. Long-press a tile to pin or unpin it.
+ * More — the More artboard of the redesign: business row on top, your pinned (or most used) tools
+ * outlined in blue, then white tiles three to a row. Long-press a tile to pin or unpin it.
  */
 export default function MoreScreen() {
   const { colors } = useTheme();
@@ -50,9 +51,10 @@ export default function MoreScreen() {
     <Pressable key={t.key} accessibilityRole="button" accessibilityLabel={t.label}
       accessibilityHint={fav.state.pins.includes(t.key) ? 'Long-press to unpin' : 'Long-press to pin to the top'}
       onPress={() => open(t)} onLongPress={() => pin(t)} delayLongPress={350}
-      style={({ pressed }) => [compact ? styles.ptile : styles.tile, { backgroundColor: colors.surface, boxShadow: colors.shadow, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
-      <View style={[styles.tico, compact && styles.ptico, { backgroundColor: t.color }]}>
-        <Icon name={t.icon} size={compact ? 20 : 22} color="#FFFFFF" strokeWidth={2} />
+      style={({ pressed }) => [compact ? styles.ptile : styles.tile, { backgroundColor: colors.surface, boxShadow: colors.shadow, transform: [{ scale: pressed ? 0.95 : 1 }] },
+        compact && { borderWidth: 1.5, borderColor: colors.acc }]}>
+      <View style={[styles.tico, compact && styles.ptico, { backgroundColor: colors.tile }]}>
+        <Icon name={t.icon} size={compact ? 20 : 22} color={colors.ink} strokeWidth={1.9} />
       </View>
       <AppText variant="label" numberOfLines={2} style={{ textAlign: 'center', lineHeight: 16, fontSize: compact ? 12 : undefined }}>{t.label}</AppText>
     </Pressable>
@@ -61,15 +63,10 @@ export default function MoreScreen() {
   return (
     <Screen contentGap={20}>
       <ScreenHeader title="More" />
-      <Pressable accessibilityRole="button" accessibilityLabel={`${name}, settings and team`} onPress={() => router.push('/more/settings')}
-        style={({ pressed }) => [styles.profile, { backgroundColor: colors.surface, boxShadow: colors.shadow, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-        <Avatar label={initials(name)} size={56} accent />
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <AppText variant="title3" numberOfLines={1} style={{ fontSize: 18, fontFamily: font.bold }}>{name}</AppText>
-          <AppText variant="caption">{ws.role} · Settings and team</AppText>
-        </View>
-        <Icon name="chevronRight" size={16} color={colors.ink3} strokeWidth={2.2} />
-      </Pressable>
+      <PillList>
+        <PillRow title={name} subtitle={`${ws.role} · Settings and team`} accessibilityLabel={`${name}, settings and team`}
+          onPress={() => router.push('/more/settings')} left={<Avatar label={initials(name)} size={44} accent />} />
+      </PillList>
 
       <View style={{ gap: 10 }}>
         <SectionTitle title={top.mode === 'used' ? 'Most used' : 'Pinned'} action="Edit" onAction={() => setEditing(true)} />
@@ -85,7 +82,7 @@ export default function MoreScreen() {
         if (tiles.length === 0) return null;
         return (
           <View key={g.name} style={{ gap: 10 }}>
-            <AppText variant="section" tone="ink3" accessibilityRole="header" style={{ paddingHorizontal: 20 }}>{g.name}</AppText>
+            <SectionTitle title={g.name} />
             <View style={styles.grid}>
               {tiles.map((t) => tile(t))}
             </View>
@@ -99,7 +96,7 @@ export default function MoreScreen() {
           <ListGroup>
             {usable.map((t) => (
               <ListRow key={t.key} title={t.label}
-                left={<View style={[styles.tico, styles.sico, { backgroundColor: t.color }]}><Icon name={t.icon} size={16} color="#FFFFFF" strokeWidth={2} /></View>}
+                left={<View style={[styles.tico, styles.sico, { backgroundColor: colors.tile }]}><Icon name={t.icon} size={16} color={colors.ink} strokeWidth={2} /></View>}
                 right={<Switch value={fav.state.pins.includes(t.key)} onValueChange={() => fav.toggle(t.key)} accessibilityLabel={`Pin ${t.label}`}
                   trackColor={{ true: colors.acc, false: colors.line2 }} />} />
             ))}
@@ -111,7 +108,6 @@ export default function MoreScreen() {
 }
 
 const styles = StyleSheet.create({
-  profile: { marginHorizontal: 16, padding: 16, borderRadius: radius.card, flexDirection: 'row', alignItems: 'center', gap: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16 },
   tile: { width: '31%', flexGrow: 1, maxWidth: '32.5%', minHeight: 100, borderRadius: radius.tile, paddingVertical: 14, paddingHorizontal: 8, gap: 8, alignItems: 'center' },
   tico: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
