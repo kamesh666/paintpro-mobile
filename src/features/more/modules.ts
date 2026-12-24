@@ -4,7 +4,7 @@ import type { IconName } from '@/components/Icon';
 
 export type ModuleKey =
   | 'painters' | 'work-entry' | 'advances' | 'crew-plan' | 'materials' | 'equipment' | 'quality'
-  | 'engineers' | 'reports' | 'estimation' | 'calculators' | 'daily-report' | 'shades' | 'studio' | 'visualiser';
+  | 'engineers' | 'reports' | 'estimation' | 'calculators' | 'daily-report' | 'shades' | 'studio' | 'visualiser' | 'colour-ideas';
 
 export type ModuleTile = {
   key: ModuleKey; label: string; icon: IconName; phase: number; needs?: Capability; items: string[];
@@ -34,6 +34,7 @@ export const moduleGroups: { name: string; tiles: ModuleTile[] }[] = [
   ] },
   { name: 'Colour', tiles: [
     { key: 'shades', label: 'Shade book', icon: 'shades', color: '#0A84FF', phase: 4, route: '/more/shades', items: ['Search 10,500 brand shades', 'Closest match in other brands', 'Save shades per site'] },
+    { key: 'colour-ideas', label: 'Colour ideas', icon: 'sparkle', color: '#AF52DE', phase: 4, route: '/more/colour-ideas', items: ['Colour schemes from a room photo', 'Matched to real brand shades', 'Works offline'] },
     { key: 'studio', label: 'Texture studio', icon: 'studio', color: '#6F767B', phase: 4, items: ['Texture catalogue', 'Estimate and proposal PDF'] },
     { key: 'visualiser', label: 'Colour visualiser', icon: 'visualiser', color: '#FF375F', phase: 4, route: '/more/visualiser', items: ['Recolour sample rooms', 'Share or save to a site'] },
   ] },
