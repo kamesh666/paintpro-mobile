@@ -4,7 +4,7 @@ import type { IconName } from '@/components/Icon';
 
 export type ModuleKey =
   | 'painters' | 'work-entry' | 'advances' | 'crew-plan' | 'materials' | 'material-list' | 'equipment' | 'quality'
-  | 'engineers' | 'reports' | 'estimation' | 'calculators' | 'daily-report' | 'shades' | 'studio' | 'visualiser' | 'colour-ideas';
+  | 'engineers' | 'reports' | 'estimation' | 'calculators' | 'profit-planner' | 'daily-report' | 'shades' | 'studio' | 'visualiser' | 'colour-ideas';
 
 export type ModuleTile = {
   key: ModuleKey; label: string; icon: IconName; phase: number; needs?: Capability; items: string[];
@@ -31,7 +31,8 @@ export const moduleGroups: { name: string; tiles: ModuleTile[] }[] = [
   ] },
   { name: 'Tools', tiles: [
     { key: 'estimation', label: 'Estimation', icon: 'estimate', color: '#0071E3', phase: 5, needs: 'clientPayments.manage', route: '/more/estimates', items: ['Quote a client without a project', 'Quotation PDF to share'] },
-    { key: 'calculators', label: 'Calculators', icon: 'steel', color: '#C25E00', phase: 5, route: '/more/calculators', items: ['Steel weight', 'Tiles and boxes', 'Concrete mix'] },
+    { key: 'profit-planner', label: 'Profit planner', icon: 'billing', color: '#34C759', phase: 5, needs: 'profitability.view', route: '/more/profit-planner', items: ['Labour budget that keeps your margin', 'Man-shifts and crew size', 'What-if margins'] },
+    { key: 'calculators', label: 'Calculators', icon: 'steel', color: '#C25E00', phase: 5, route: '/more/calculators', items: ['Painting sq ft by room', 'Steel weight', 'Tiles and boxes', 'Concrete mix'] },
   ] },
   { name: 'Colour', tiles: [
     { key: 'shades', label: 'Shade book', icon: 'shades', color: '#0A84FF', phase: 4, route: '/more/shades', items: ['Search 10,500 brand shades', 'Closest match in other brands', 'Save shades per site'] },

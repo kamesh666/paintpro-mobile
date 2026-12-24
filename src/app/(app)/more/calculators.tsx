@@ -7,40 +7,18 @@ import { AppText } from '@/components/AppText';
 import { FilterChips } from '@/components/Controls';
 import { Screen, ScreenHeader, Segmented } from '@/components/Chrome';
 import { Card } from '@/components/Surfaces';
+import { Stepper } from '@/components/Stepper';
+import { SqftTool } from '@/features/calculators/SqftTool';
 import { concrete, GRADES, steel, TILE_SIZES, tiles, type Grade, type TileSize } from '@/features/calculators/logic';
 
-type Tool = 'steel' | 'tiles' | 'conc';
+type Tool = 'sqft' | 'steel' | 'tiles' | 'conc';
 const DIAS = [8, 10, 12, 16, 20, 25, 28, 32];
 const n2 = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-/** One number with − and + (Calculators artboard). */
-function Stepper({ label, value, step, onChange, format = n2 }: {
-  label: string; value: number; step: number; onChange: (v: number) => void; format?: (n: number) => string;
-}) {
-  const { colors } = useTheme();
-  const set = (v: number) => onChange(Math.max(step, +v.toFixed(2)));
-  return (
-    <View style={[styles.field, { borderBottomColor: colors.line }]}>
-      <AppText style={{ fontSize: 16, flex: 1 }}>{label}</AppText>
-      <View style={styles.stepper} accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: format(value) }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) => set(e.nativeEvent.actionName === 'increment' ? value + step : value - step)}>
-        <Pressable accessibilityLabel={`Less ${label}`} onPress={() => set(value - step)} style={[styles.stepBtn, { backgroundColor: colors.wash2 }]}>
-          <AppText style={{ fontSize: 20, lineHeight: 24 }}>−</AppText>
-        </Pressable>
-        <AppText numeric style={{ minWidth: 64, textAlign: 'center', fontSize: 18, fontFamily: font.bold }}>{format(value)}</AppText>
-        <Pressable accessibilityLabel={`More ${label}`} onPress={() => set(value + step)} style={[styles.stepBtn, { backgroundColor: colors.wash2 }]}>
-          <AppText style={{ fontSize: 20, lineHeight: 24 }}>+</AppText>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-/** Calculators — steel weight, floor tiles and concrete mix, as on the "Calculators" artboard. */
+/** Calculators — painting sq ft, steel weight, floor tiles and concrete mix ("Calculators" artboard). */
 export default function CalculatorsScreen() {
   const { colors } = useTheme();
-  const [tool, setTool] = useState<Tool>('steel');
+  const [tool, setTool] = useState<Tool>('sqft');
   const [dia, setDia] = useState(12);
   const [bars, setBars] = useState(24);
   const [cut, setCut] = useState(3.2);
@@ -75,8 +53,11 @@ export default function CalculatorsScreen() {
       <ScreenHeader back="More" title="Calculators" />
       <View style={{ paddingHorizontal: 16 }}>
         <Segmented<Tool> label="Calculator" value={tool} onChange={setTool}
-          options={[{ value: 'steel', label: 'Steel' }, { value: 'tiles', label: 'Tiles' }, { value: 'conc', label: 'Concrete' }]} />
+          options={[{ value: 'sqft', label: 'Sq ft' }, { value: 'steel', label: 'Steel' }, { value: 'tiles', label: 'Tiles' }, { value: 'conc', label: 'Concrete' }]} />
       </View>
+
+      {tool === 'sqft' ? <SqftTool /> : null}
+      {tool !== 'sqft' ? (<>
 
       <View accessible accessibilityLabel={`${hero.value}. ${hero.label}. ${hero.sub}`} style={[styles.hero, { backgroundImage: hero.bg, boxShadow: '0px 14px 30px rgba(0,0,0,0.18)' }]}>
         <AppText variant="label" style={{ color: 'rgba(255,255,255,0.9)', fontSize: 14 }}>{hero.label}</AppText>
@@ -141,6 +122,7 @@ export default function CalculatorsScreen() {
           </View>
         ))}
       </Card>
+      </>) : null}
     </Screen>
   );
 }
@@ -149,8 +131,5 @@ const styles = StyleSheet.create({
   hero: { marginHorizontal: 16, padding: 22, borderRadius: 24, gap: 4 },
   dias: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dia: { width: '22.5%', flexGrow: 1, height: 44, borderRadius: radius.control, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepBtn: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   out: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12 },
 });
