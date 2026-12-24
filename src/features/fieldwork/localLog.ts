@@ -3,12 +3,14 @@ import Storage from '@/data/kvStore';
 import { newId } from '@/data/ids';
 
 /**
- * Work entries, daily reports, checklist decisions and snags, kept on this phone.
- * There are no database tables for these yet (the web app doesn't have them either),
- * so the screens say "saved on this phone" and nothing goes to the outbox.
+ * Work entries, checklist decisions and snags, kept on this phone. There are no database tables
+ * for these yet (the web app doesn't have them either), so nothing goes to the outbox.
+ * Daily reports now save to Supabase (`daily_reports`); the ones here are only the older
+ * phone-only reports, uploaded once by useUploadPhoneReports, and the fallback until the table exists.
  */
 export type WorkEntry = { id: string; at: string; siteId: string | null; work: string; unit: string; workerId: string; worker: string; qty: number; rate: number };
-export type DailyReport = { id: string; at: string; siteId: string; date: string; weather: 'sun' | 'cloud' | 'rain'; present: number; lines: string[]; issues: string };
+/** Phone-only daily report (older ones say sun / cloud / rain; newer ones the web's Sunny / Cloudy / Rain / Heavy rain). */
+export type DailyReport = { id: string; at: string; siteId: string; date: string; weather: string; present: number; lines: string[]; issues: string };
 export type CheckStatus = 'Waiting' | 'Approved' | 'Sent back';
 export type SnagStatus = 'Open' | 'Fixed' | 'Verified';
 export type Snag = { id: string; at: string; siteId: string; title: string; where: string; status: SnagStatus };

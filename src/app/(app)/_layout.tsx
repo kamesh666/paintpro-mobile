@@ -3,6 +3,13 @@ import { useRole } from '@/auth/AuthProvider';
 import { TabBar } from '@/components/TabBar';
 import { useTheme } from '@/theme/ThemeProvider';
 import { ReminderScheduler } from '@/features/notifications/ReminderScheduler';
+import { useUploadPhoneReports } from '@/data/repositories/dailyReportRepos';
+
+/** Sends daily reports that were saved only on this phone, once the table exists. Renders nothing. */
+function PhoneReportUpload() {
+  useUploadPhoneReports();
+  return null;
+}
 
 // Today is the home tab: the app opens on it and Android back returns to it.
 export const unstable_settings = { anchor: 'today' };
@@ -19,6 +26,7 @@ export default function AppTabs() {
   return (
     <>
     <ReminderScheduler />
+    <PhoneReportUpload />
     <Tabs
       backBehavior="initialRoute"
       tabBar={(props) => <TabBar {...props} />}
