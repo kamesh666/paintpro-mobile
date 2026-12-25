@@ -27,6 +27,25 @@ export function useBankDetails(labourId: string, enabled: boolean) {
   });
 }
 
+/**
+ * Save a worker's UPI ID for paying in GPay or PhonePe. Only the UPI ID is sent, so bank
+ * account details saved on the web stay as they are. Online-only, like the rest of pay.
+ */
+export function useSaveUpiId(labourId: string) {
+  const ws = useWorkspace();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (upiId: string) => {
+      const { error } = await supabase.from('labour_bank_accounts').upsert(
+        { labour_id: labourId, org_id: ws.orgId, user_id: ws.org?.owner_id ?? ws.userId, upi_id: upiId.trim(), updated_at: new Date().toISOString() },
+        { onConflict: 'labour_id' },
+      );
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bank', labourId] }),
+  });
+}
+
 /** Add or edit a painter. Online-only: wages feed payroll (guide §9). */
 export function useSaveLabour() {
   const ws = useWorkspace();
