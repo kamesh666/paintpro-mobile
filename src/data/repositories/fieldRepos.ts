@@ -110,7 +110,7 @@ export function useSaveAttendanceDay(date: string) {
 }
 
 /** Supabase returns at most 1000 rows per request: page through with range(). */
-async function fetchAll<R>(page: (from: number, to: number) => PromiseLike<{ data: R[] | null; error: unknown }>): Promise<R[]> {
+export async function fetchAll<R>(page: (from: number, to: number) => PromiseLike<{ data: R[] | null; error: unknown }>): Promise<R[]> {
   const size = 1000;
   const out: R[] = [];
   for (let from = 0; ; from += size) {

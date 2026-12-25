@@ -3,6 +3,7 @@ import type { Capability } from '@/auth/permissions';
 import type { IconName } from '@/components/Icon';
 
 export type ModuleKey =
+  | 'attendance-sheet'
   | 'painters' | 'work-entry' | 'advances' | 'crew-plan' | 'materials' | 'material-list' | 'equipment' | 'quality'
   | 'engineers' | 'reports' | 'estimation' | 'calculators' | 'profit-planner' | 'daily-report' | 'shades' | 'studio' | 'visualiser' | 'colour-ideas';
 
@@ -20,6 +21,7 @@ export const moduleGroups: { name: string; tiles: ModuleTile[] }[] = [
     { key: 'painters', label: 'Workers', icon: 'painters', color: '#34C759', phase: 2, needs: 'painters.view', route: '/more/painters', items: ['Search and role filter', 'Tap to call or WhatsApp', 'Wage, balance due, advances'] },
     { key: 'work-entry', label: 'Work entries', icon: 'workEntry', color: '#AF52DE', phase: 5, route: '/more/work-entry', items: ['Piece-rate quantity by stage', 'Rate × quantity added to the week'] },
     { key: 'advances', label: 'Advances', icon: 'advances', color: '#FF9F0A', phase: 2, needs: 'advances.view', route: '/more/advances', items: ['Grouped by painter with outstanding total', 'Give an advance offline'] },
+    { key: 'attendance-sheet', label: 'Attendance sheet', icon: 'attendance', color: '#0A84FF', phase: 2, needs: 'payroll.view', route: '/more/attendance-sheet', items: ['Who marked each entry', 'Who changed it and when', 'Share as PDF'] },
     { key: 'crew-plan', label: 'Crew plan', icon: 'crewPlan', color: '#30B0C7', phase: 2, needs: 'crew.plan', route: '/more/crew-plan', items: ['Week grid', 'Copy last week'] },
     { key: 'materials', label: 'Materials', icon: 'box', color: '#5E5CE6', phase: 3, route: '/more/materials', items: ['Cross-site inventory', 'Overrun alerts'] },
     { key: 'material-list', label: 'Material list', icon: 'doc', color: '#5856D6', phase: 3, needs: 'field.add', route: '/more/material-list', items: ['Saved kits sized to the job', 'Send on WhatsApp', 'Tick off what arrives'] },

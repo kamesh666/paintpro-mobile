@@ -183,7 +183,16 @@ export default function AttendanceScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <ScreenHeader subtitle={`Week of ${format(weekStart, 'd MMM')}`} title="Attendance" right={<SyncBadge />} />
+      <ScreenHeader subtitle={`Week of ${format(weekStart, 'd MMM')}`} title="Attendance" right={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          {ws.role === 'Contractor' ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Attendance sheet: who marked and changed entries" onPress={() => router.push('/more/attendance-sheet')} style={styles.weekBtn}>
+              <Icon name="doc" size={22} color={colors.accInk} strokeWidth={2} />
+            </Pressable>
+          ) : null}
+          <SyncBadge />
+        </View>
+      } />
 
       <View style={styles.weekRow}>
         <Pressable onPress={() => changeDay(subDays(weekStart, 7))} accessibilityRole="button" accessibilityLabel="Previous week" style={styles.weekBtn}>
