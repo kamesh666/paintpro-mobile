@@ -10,6 +10,7 @@ import Storage from '@/data/kvStore';
 const KEYS = [
   'paintpro.businessExtras.v1', 'paintpro.quickEstimates.v1', 'paintpro.fieldLog.v1', 'paintpro.materialKits.v1',
   'paintpro.savedShades.v1', 'paintpro.moreFavourites.v1', 'paintpro.alertsSeen.v1', 'paintpro.recentSearches.v1',
+  'paintpro.absences.v1',
 ] as const;
 type AccountKey = (typeof KEYS)[number];
 

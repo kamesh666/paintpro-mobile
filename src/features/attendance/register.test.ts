@@ -1,7 +1,11 @@
 import {
-  applyOps, buildDrafts, calcWage, copyInto, diffForSave, isDirty, setCustomWage, setDefaultPlace, setShift, setSite, setStage, summary,
+  absentIdsOf, applyOps, buildDrafts, calcWage, clearMark, copyInto, diffForSave, isDirty, isUnmarked, markRest, setCustomWage, setDefaultPlace,
+  setShift, setSite, setStage, summary, undoMarkRest,
   type AttendanceRow, type LabourRow, type Target,
 } from './register';
+import { withDay } from './absences';
+
+jest.mock('@/data/accountStore', () => ({ accountStore: () => ({ read: () => ({}), write: () => {}, use: () => ({}) }) }));
 
 const lab = (id: string, name: string, wage: number, over: Partial<LabourRow> = {}): LabourRow => ({
   id, name, daily_wage: wage, role: 'Painter', phone_number: '9', is_active: true, is_deleted: false, deleted_at: null,
@@ -45,7 +49,7 @@ describe('marking', () => {
     d = setShift(d, labours[0], 1.5);
     d = setShift(d, labours[1], 1);
     d = setSite(d, 'l2', 'velan');
-    expect(summary(d)).toEqual({ present: 2, shifts: 2.5, wages: 1425 + 800, places: 2 });
+    expect(summary(d)).toEqual({ present: 2, shifts: 2.5, wages: 1425 + 800, places: 2, unmarked: 1 });
   });
 
   it('a custom wage survives a shift change and is cleared by Absent', () => {
@@ -89,6 +93,70 @@ describe('marking', () => {
     d = setShift(d, labours[0], 1);
     d = setDefaultPlace(d, { kind: 'site', siteId: 'raja' });
     expect([d.l1.siteId, d.l2.siteId, d.l3.siteId]).toEqual(['kumar', 'velan', 'raja']);
+  });
+});
+
+describe('absent and not marked', () => {
+  it('starts not marked, and keeps absences saved on this phone', () => {
+    const d = buildDrafts(labours, [], kumar, ['l2']);
+    expect([isUnmarked(d.l1), isUnmarked(d.l2)]).toEqual([true, false]);
+    expect(summary(d).unmarked).toBe(2);
+    expect(isDirty(d, DATE)).toBe(false);
+  });
+
+  it('a saved row wins over an absence on this phone', () => {
+    const d = buildDrafts(labours, [row({ labour_id: 'l2' })], kumar, ['l2']);
+    expect(d.l2).toMatchObject({ shift: 1, absent: false });
+    expect(isDirty(d, DATE)).toBe(false);
+  });
+
+  it('marking only an absence can be saved, writes no row, and can be taken off', () => {
+    let d = setShift(buildDrafts(labours, [], kumar), labours[0], 0);
+    expect(isDirty(d, DATE)).toBe(true);
+    expect(diffForSave(d, DATE, ctx)).toEqual([]);
+    expect(absentIdsOf(d)).toEqual(['l1']);
+    d = clearMark(d, 'l1');
+    expect(isUnmarked(d.l1)).toBe(true);
+    expect(isDirty(d, DATE)).toBe(false);
+  });
+
+  it('a present painter turned absent loses the row and is remembered', () => {
+    const d = setShift(buildDrafts(labours, [row({ id: 'r', labour_id: 'l2' })], kumar), labours[1], 0);
+    expect(diffForSave(d, DATE, ctx)).toEqual([{ op: 'delete', id: 'r', labourId: 'l2' }]);
+    expect(absentIdsOf(d)).toEqual(['l2']);
+  });
+
+  it('copying leaves absent painters alone', () => {
+    const d = setShift(buildDrafts(labours, [], kumar), labours[0], 0);
+    const r = copyInto(d, labours, [{ labour_id: 'l1', shift_count: 1, site_id: 'kumar' }], new Set(['kumar']));
+    expect(r.copied).toBe(0);
+  });
+
+  it('keeps the latest 60 days', () => {
+    let all = {};
+    for (let i = 0; i < 70; i++) all = withDay(all, new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), ['l1']);
+    expect(Object.keys(all)).toHaveLength(60);
+    expect(all).toHaveProperty('2026-03-11');
+  });
+});
+
+describe('markRest', () => {
+  it('marks only painters not marked, at the chosen site', () => {
+    let d = buildDrafts(labours, [row({ labour_id: 'l2', shift_count: 1.5, wage_for_day: 1200 })], kumar);
+    d = setShift(d, labours[0], 0);
+    const r = markRest(d, labours, 1);
+    expect(r.marked).toBe(1);
+    expect(r.drafts.l3).toMatchObject({ shift: 1, wage: 600, siteId: 'kumar' });
+    expect([r.drafts.l1.absent, r.drafts.l2.shift]).toEqual([true, 1.5]);
+  });
+
+  it('undo keeps painters changed since', () => {
+    const before = buildDrafts(labours, [], kumar);
+    const after = markRest(before, labours, 1).drafts;
+    const now = setShift(after, labours[0], 2);
+    const d = undoMarkRest(now, before, after);
+    expect(d.l1.shift).toBe(2);
+    expect([isUnmarked(d.l2), isUnmarked(d.l3)]).toEqual([true, true]);
   });
 });
 

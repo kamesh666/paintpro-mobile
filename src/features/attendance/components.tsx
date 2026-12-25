@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { addDays, format, isAfter, isSameDay, startOfDay } from 'date-fns';
 import { useTheme } from '@/theme/ThemeProvider';
-import { font, radius, touch } from '@/theme/tokens';
+import { font, radius } from '@/theme/tokens';
 import { AppText } from '@/components/AppText';
 import { SHIFT_OPTIONS, type Shift } from './register';
 
@@ -29,7 +29,7 @@ export function DayStrip({ weekStart, selected, onSelect }: { weekStart: Date; s
   );
 }
 
-/** Absent · ½ · 1 · 1½ · 2 (canvas `.shifts`). */
+/** Absent · ½ · 1 · 1½ · 2 (canvas `.shifts`), sharing the full row. value null = not marked yet, so none is chosen. */
 export const ShiftChips = memo(function ShiftChips({ name, value, onChange }: { name: string; value: Shift | null; onChange: (s: Shift) => void }) {
   const { colors } = useTheme();
   return (
@@ -38,13 +38,13 @@ export const ShiftChips = memo(function ShiftChips({ name, value, onChange }: { 
         const on = o.value === value;
         const absentOn = on && o.value === 0;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} hitSlop={{ top: 6, bottom: 6 }}
+          <Pressable key={o.value} onPress={() => onChange(o.value)} hitSlop={{ top: 2, bottom: 2 }}
             accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${name} ${o.spoken}`}
             style={[styles.chip, {
               backgroundColor: absentOn ? colors.shiftOffBg : on ? colors.acc : colors.surface,
               borderColor: absentOn ? colors.shiftOffLine : on ? colors.acc : colors.line,
             }]}>
-            <AppText numeric style={{ fontSize: 13, fontFamily: font.semibold, color: absentOn ? colors.shiftOffFg : on ? colors.onAcc : colors.ink2 }}>
+            <AppText numeric style={{ fontSize: 15, lineHeight: 20, fontFamily: font.semibold, color: absentOn ? colors.shiftOffFg : on ? colors.onAcc : colors.ink2 }}>
               {o.label}
             </AppText>
           </Pressable>
@@ -57,8 +57,6 @@ export const ShiftChips = memo(function ShiftChips({ name, value, onChange }: { 
 const styles = StyleSheet.create({
   strip: { gap: 8, paddingHorizontal: 16 },
   day: { width: 48, height: 62, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  shifts: { flexDirection: 'row', gap: 4 },
-  chip: { minWidth: 36, height: 36, paddingHorizontal: 8, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  shifts: { flexDirection: 'row', gap: 6 },
+  chip: { flex: 1, height: 44, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
-
-export const MIN_ROW = Math.max(64, touch);
