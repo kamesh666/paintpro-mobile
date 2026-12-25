@@ -32,10 +32,8 @@ export class SQLiteOutboxStore implements OutboxStore {
     );
   }
 
-  async listDue(now: number) {
-    const rows = await this.db.getAllAsync<Row>(
-      `select * from outbox where status = 'pending' and next_attempt_at <= ? order by created_at, id`, now,
-    );
+  async listQueue() {
+    const rows = await this.db.getAllAsync<Row>(`select * from outbox where status = 'pending' order by created_at, id`);
     return rows.map(toItem);
   }
 

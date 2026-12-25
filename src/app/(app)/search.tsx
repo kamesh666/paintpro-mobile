@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useRole } from '@/auth/AuthProvider';
-import Storage from '@/data/kvStore';
+import { accountStore } from '@/data/accountStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/AppText';
 import { SearchField } from '@/components/Controls';
@@ -16,8 +16,7 @@ import { useTodayData } from '@/data/repositories/fieldRepos';
 import { KIND_LABEL, searchAll, type SearchSources } from '@/features/search/search';
 import { loadBrandCatalogue, type BrandColour } from '@shared/services/brandColourCatalogue';
 
-const RECENT_KEY = 'paintpro.recentSearches.v1';
-const readRecent = (): string[] => { try { return JSON.parse(Storage.getItemSync(RECENT_KEY) ?? '[]') as string[]; } catch { return []; } };
+const recentStore = accountStore<string[]>('paintpro.recentSearches.v1', (saved) => saved ?? []);
 
 /** Extra places that aren't More tiles. */
 const SETTINGS: { key: string; label: string; items: string[]; href: Href }[] = [
@@ -33,7 +32,7 @@ export default function SearchScreen() {
   const data = useSitesWithMoney();
   const today = useTodayData();
   const [q, setQ] = useState('');
-  const [recent, setRecent] = useState<string[]>(readRecent);
+  const recent = recentStore.use();
   const [shades, setShades] = useState<BrandColour[]>([]);
   useEffect(() => { loadBrandCatalogue().then(setShades).catch(() => {}); }, []);
 
@@ -61,12 +60,10 @@ export default function SearchScreen() {
   const remember = (term: string) => {
     const t = term.trim();
     if (t.length < 2) return;
-    const next = [t, ...recent.filter((r) => r.toLowerCase() !== t.toLowerCase())].slice(0, 6);
-    setRecent(next);
-    Storage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => {});
+    recentStore.write([t, ...recent.filter((r) => r.toLowerCase() !== t.toLowerCase())].slice(0, 6));
   };
   const go = (href: Href) => { remember(q); Keyboard.dismiss(); router.push(href); };
-  const clearRecent = () => { setRecent([]); Storage.setItem(RECENT_KEY, '[]').catch(() => {}); };
+  const clearRecent = () => recentStore.write([]);
 
   return (
     <Screen contentGap={14} keyboardDismissMode="on-drag">

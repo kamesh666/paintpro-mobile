@@ -7,10 +7,8 @@ export class MemoryOutboxStore implements OutboxStore {
   async add(item: OutboxItem) {
     if (!this.items.has(item.id)) this.items.set(item.id, { ...item });
   }
-  async listDue(now: number) {
-    return [...this.items.values()]
-      .filter((i) => i.status === 'pending' && i.next_attempt_at <= now)
-      .sort((a, b) => a.created_at - b.created_at);
+  async listQueue() {
+    return [...this.items.values()].filter((i) => i.status === 'pending').sort((a, b) => a.created_at - b.created_at);
   }
   async listFailed() {
     return [...this.items.values()].filter((i) => i.status === 'failed').sort((a, b) => a.created_at - b.created_at);

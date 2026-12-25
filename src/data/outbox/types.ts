@@ -27,8 +27,8 @@ export type NewOutboxItem = Pick<OutboxItem, 'entity' | 'op' | 'payload'> & { fi
 
 export interface OutboxStore {
   add(item: OutboxItem): Promise<void>;
-  /** Pending items due at `now`, oldest first. */
-  listDue(now: number): Promise<OutboxItem[]>;
+  /** Every pending item, due or not, oldest first: the engine decides what may be sent. */
+  listQueue(): Promise<OutboxItem[]>;
   listFailed(): Promise<OutboxItem[]>;
   /** All pending items for one entity, oldest first (to overlay on fetched data). */
   listPending(entity: string): Promise<OutboxItem[]>;

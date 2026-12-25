@@ -2,36 +2,17 @@
  * Kits and sent material lists, kept on this phone (no database table for them yet).
  * Starts with the Exterior repaint kit from the paper list.
  */
-import { useCallback, useEffect, useState } from 'react';
-import Storage from '@/data/kvStore';
+import { useCallback } from 'react';
+import { accountStore } from '@/data/accountStore';
 import { newId } from '@/data/ids';
 import { STARTER_KIT, type Kit, type SentList } from './kits';
 
 type Store = { kits: Kit[]; lists: SentList[] };
-const KEY = 'paintpro.materialKits.v1';
-let memory: Store | null = null;
-const listeners = new Set<(s: Store) => void>();
-
-function read(): Store {
-  if (memory) return memory;
-  try {
-    const raw = Storage.getItemSync(KEY);
-    memory = raw ? { kits: [], lists: [], ...(JSON.parse(raw) as Partial<Store>) } : { kits: [STARTER_KIT], lists: [] };
-  } catch {
-    memory = { kits: [STARTER_KIT], lists: [] };
-  }
-  return memory!;
-}
-
-function write(next: Store) {
-  memory = next;
-  Storage.setItem(KEY, JSON.stringify(next)).catch(() => {});
-  listeners.forEach((l) => l(next));
-}
+const { read, write, use: useStored } = accountStore<Store>('paintpro.materialKits.v1',
+  (saved) => (saved ? { kits: saved.kits ?? [], lists: saved.lists ?? [] } : { kits: [STARTER_KIT], lists: [] }));
 
 export function useKits() {
-  const [store, setStore] = useState<Store>(read);
-  useEffect(() => { listeners.add(setStore); return () => { listeners.delete(setStore); }; }, []);
+  const store = useStored();
   const update = useCallback((fn: (s: Store) => Store) => write(fn(read())), []);
   return {
     kits: store.kits,
