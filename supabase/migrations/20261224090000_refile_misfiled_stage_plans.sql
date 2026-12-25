@@ -1,4 +1,4 @@
--- NOT APPLIED YET. Apply before 20261224100000_enforce_business_boundaries.sql.
+-- Applied to the PaintPro project on 2026-12-25. Apply before 20261224100000_enforce_business_boundaries.sql.
 --
 -- 33 stage plans, all for one site and created 10–14 September 2026, were saved under
 -- 'org-contractor-01' (the web app's built-in demo id) instead of the site's own business.

@@ -1,4 +1,4 @@
--- NOT APPLIED YET. Keeps every business's data to that business. Shared by the web and mobile apps.
+-- Applied to the PaintPro project on 2026-12-25. Keeps every business's data to that business. Shared by the web and mobile apps.
 --
 -- 1. is_org_contractor() was true for a contractor in ANY business, so a supervisor could get
 --    owner rights here by being added as "Contractor" to some other business. Now it is about the
