@@ -200,6 +200,8 @@ export interface SalaryAdvance {
   settled_in_payment_id?: string | null;
   /** Monday of the week it is taken back from pay. Empty = the week it was given. */
   deduct_week?: string | null;
+  /** The advance this part was split from. Empty for a whole advance. */
+  split_from?: string | null;
   created_at: string;
 }
 
