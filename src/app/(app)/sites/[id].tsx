@@ -97,7 +97,7 @@ export default function SiteDetailScreen() {
           : <StagesTab site={site} />}
       </View>
       {section === 'Overview' || section === 'Work' ? (
-        <WorkActions onMark={can('attendance.mark') && site.status === 'Ongoing' ? () => router.push({ pathname: '/attendance', params: { site: site.id } }) : null}
+        <WorkActions onMark={can('attendance.mark') && site.status === 'Ongoing' ? () => router.push({ pathname: '/attendance', params: { site: site.id, at: String(Date.now()) } }) : null}
           onAddMaterial={can('field.add') ? () => { setPicked('Materials'); setAddMaterial(true); } : null} />
       ) : null}
     </View>

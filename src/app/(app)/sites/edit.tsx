@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { goBack } from '@/components/tabOrigins';
 import { useRole } from '@/auth/AuthProvider';
 import { useServerFeatures, useUpdateSite, type SiteEdit } from '@/data/repositories/siteRepos';
 import { SiteLocationField, type SiteLocation } from '@/features/sites/SiteLocationField';
@@ -28,7 +29,7 @@ export default function EditSiteScreen() {
   const sites = useSites();
   const site = sites.data?.find((s) => s.id === id);
   if (!can('sites.manage')) return <Redirect href="/sites" />;
-  if (!site) return <View style={{ flex: 1 }}><ModalBar title="Edit project" onCancel={() => router.back()} />{sites.isPending ? <View style={{ paddingTop: 12 }}><ListSkeleton rows={6} /></View> : <EmptyState title="Project not found" />}</View>;
+  if (!site) return <View style={{ flex: 1 }}><ModalBar title="Edit project" onCancel={() => goBack()} />{sites.isPending ? <View style={{ paddingTop: 12 }}><ListSkeleton rows={6} /></View> : <EmptyState title="Project not found" />}</View>;
   return <EditForm site={site} />;
 }
 
@@ -73,7 +74,7 @@ function EditForm({ site }: { site: SiteRow }) {
       end_date: end.trim() || null, notes: notes.trim() || null,
       location: canLocate ? location : undefined,
     }, {
-      onSuccess: () => router.back(),
+      onSuccess: () => goBack(),
       onError: (e) => toast.error("Couldn't save the project", (e as Error).message),
     });
   };
@@ -92,7 +93,7 @@ function EditForm({ site }: { site: SiteRow }) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.canvas }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ModalBar title="Edit project" onCancel={() => router.back()} action={update.isPending ? 'Saving…' : 'Save'} onAction={save}
+      <ModalBar title="Edit project" onCancel={() => goBack()} action={update.isPending ? 'Saving…' : 'Save'} onAction={save}
         actionDisabled={!online || update.isPending} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
         {!online ? <Banner>Needs internet to save project changes.</Banner> : null}

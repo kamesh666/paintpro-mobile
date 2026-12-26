@@ -38,7 +38,7 @@ export default function AttendanceScreen() {
   const ws = useWorkspace();
   const { colors } = useTheme();
   const sync = useSync();
-  const params = useLocalSearchParams<{ site?: string }>();
+  const params = useLocalSearchParams<{ site?: string; at?: string }>();
 
   const [day, setDay] = useState(() => startOfDay(new Date()));
   const date = iso(day);
@@ -74,6 +74,12 @@ export default function AttendanceScreen() {
     const wanted = params.site && ongoing.find((s) => s.id === params.site);
     setTarget(wanted ? { kind: 'site', siteId: wanted.id } : ongoing[0] ? { kind: 'site', siteId: ongoing[0].id } : { kind: 'casual' });
   }, [ongoing, params.site, sites.data, target]);
+  // This tab stays open, so "Mark attendance" on another project has to switch to that project.
+  const [askedAt, setAskedAt] = useState(params.at);
+  if (params.at !== askedAt) {
+    setAskedAt(params.at);
+    if (ongoing.some((s) => s.id === params.site)) setTarget({ kind: 'site', siteId: params.site! });
+  }
 
   const painters = useMemo(() => activePainters(labours.data ?? []), [labours.data]);
   const labourById = useMemo(() => new Map(painters.map((l) => [l.id, l])), [painters]);

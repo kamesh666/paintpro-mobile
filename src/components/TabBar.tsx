@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useSegments } from 'expo-router';
 import { hidesTabBar, isHiddenTab, opensOwnList } from './tabHidden';
+import { tabTapped, topPage, useTabOrigins } from './tabOrigins';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -22,6 +23,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const segments = useSegments() as string[];
+  useTabOrigins(state, navigateToTab);
   // Inside a project the page has its own action bar (like a shopping app's cart tray).
   if (hidesTabBar(segments)) return null;
 
@@ -45,11 +47,10 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               onPress={() => {
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                 if (event.defaultPrevented) return;
-                // More opens its menu and Projects its list, not the tool or project left open there.
+                if (!focused) tabTapped();
+                // More opens its menu, Projects and Pay their lists, not the page left open there.
                 // dismissTo also works for a page opened from Today, with no menu or list under it to go back to.
-                const stack = (route as { state?: { index?: number; routes: { name: string }[] } }).state;
-                const top = stack?.routes[stack.index ?? stack.routes.length - 1]?.name;
-                if (opensOwnList(name, top)) router.dismissTo(name === 'more' ? '/more' : '/sites');
+                if (opensOwnList(name, topPage(route)?.name)) router.dismissTo(name === 'more' ? '/more' : name === 'pay' ? '/pay' : '/sites');
                 else if (!focused) navigateToTab(route.key);
               }}
               style={[styles.item, focused && { backgroundColor: colors.surface, boxShadow: '0px 2px 8px rgba(0,0,0,0.10)' }]}

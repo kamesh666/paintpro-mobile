@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
+import { goBack } from '@/components/tabOrigins';
 import { useRole } from '@/auth/AuthProvider';
 import { useTeamAction } from '@/data/repositories/phase3Repos';
 import { useSites } from '@/data/repositories/sitesRepo';
@@ -48,7 +49,7 @@ export default function AddSupervisorScreen() {
           <>
             <AppText tone="ink2">{`${login.name} can sign in now, on the phone app or the web.`}</AppText>
             <LoginCard login={login} />
-            <Button title="Done" variant="ghost" onPress={() => router.back()} full />
+            <Button title="Done" variant="ghost" onPress={() => goBack()} full />
           </>
         ) : (
           <>

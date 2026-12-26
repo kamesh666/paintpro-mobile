@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, Switch, View } from 'react-native';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { goBack } from '@/components/tabOrigins';
 import { initials, type MemberRow } from '@/auth/workspace';
 import { useRole } from '@/auth/AuthProvider';
 import { useTeam, useTeamAction } from '@/data/repositories/phase3Repos';
@@ -64,7 +65,7 @@ function Details({ member }: { member: MemberRow }) {
     setTried(true);
     if (Object.keys(supervisorErrors({ name, email: member.email, phone, password: '', all, ids }, true)).length) return;
     save.mutate({ action: 'update', member_id: member.id, name: name.trim(), phone: phone.trim(), all_sites: all, site_ids: all ? [] : ids, is_active: active }, {
-      onSuccess: () => { toast.ok(`${name.trim()} updated`); router.back(); },
+      onSuccess: () => { toast.ok(`${name.trim()} updated`); goBack(); },
       onError: (e) => toast.error('Couldn’t save', (e as Error).message),
     });
   };
@@ -83,7 +84,7 @@ function Details({ member }: { member: MemberRow }) {
   const confirmRemove = () => Alert.alert(`Remove ${member.name}?`, 'Their login is deleted and they can no longer sign in. This can’t be undone.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Remove', style: 'destructive', onPress: () => remove.mutate({ action: 'delete', member_id: member.id }, {
-      onSuccess: () => { toast.ok(`${member.name} removed`); router.back(); },
+      onSuccess: () => { toast.ok(`${member.name} removed`); goBack(); },
       onError: (e) => toast.error('Couldn’t remove them', (e as Error).message),
     }) },
   ]);

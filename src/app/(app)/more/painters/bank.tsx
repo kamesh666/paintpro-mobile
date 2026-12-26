@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { goBack } from '@/components/tabOrigins';
 import { useRole } from '@/auth/AuthProvider';
 import { useLabours } from '@/data/repositories/fieldRepos';
 import { useBankDetails, useRemoveBankDetails, useSaveBankDetails, type BankRow } from '@/data/repositories/peopleRepos';
@@ -73,7 +74,7 @@ function Form({ labourId, name, saved }: { labourId: string; name: string; saved
     setErrors(e);
     if (Object.keys(e).length) return;
     save.mutate(toBankRow(f), {
-      onSuccess: () => { toast.ok(`${name}’s bank details saved`); router.back(); },
+      onSuccess: () => { toast.ok(`${name}’s bank details saved`); goBack(); },
       onError: (err) => toast.error('Couldn’t save', (err as Error).message),
     });
   };
@@ -81,7 +82,7 @@ function Form({ labourId, name, saved }: { labourId: string; name: string; saved
   const confirmRemove = () => Alert.alert('Remove bank details?', `${name}’s account and UPI ID will be deleted here and on the web. This can’t be undone.`, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Remove', style: 'destructive', onPress: () => remove.mutate(undefined, {
-      onSuccess: () => { toast.ok('Bank details removed'); router.back(); },
+      onSuccess: () => { toast.ok('Bank details removed'); goBack(); },
       onError: (err) => toast.error('Couldn’t remove', (err as Error).message),
     }) },
   ]);
