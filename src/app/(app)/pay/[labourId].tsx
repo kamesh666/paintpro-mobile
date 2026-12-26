@@ -13,7 +13,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { font, radius } from '@/theme/tokens';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
 import { formatWeekLabel } from '@shared/utils/dateUtils';
-import { advanceDay, advanceWeek, advanceWeekChoices } from '@shared/lib/calculators/payroll-calculator';
+import { advanceDay, advanceWeek, advanceWeekChoices, takeBackRange } from '@shared/lib/calculators/payroll-calculator';
 import type { Attendance, SalaryAdvance, WeeklyPayment } from '@shared/types';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -21,6 +21,7 @@ import { Field } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
 import { OptionRow } from '@/components/Controls';
+import { TakeBackSheet } from '@/components/TakeBackSheet';
 import { WeekPicker } from '@/components/WeekPicker';
 import { Banner, NavBar, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, SectionTitle } from '@/components/Surfaces';
@@ -61,6 +62,7 @@ export default function WorkerStatementScreen() {
   const [opened, setOpened] = useState(false);
   const saveUpi = useSaveUpiId(labourId);
   const move = useMoveAdvance();
+  const [parting, setParting] = useState(false);
   const [moving, setMoving] = useState<{ advance: SalaryAdvance; weeks: string[]; to: string } | null>(null);
 
   const siteName = useMemo(() => new Map((sites.data ?? []).map((s) => [s.id, s.site_name])), [sites.data]);
@@ -81,6 +83,9 @@ export default function WorkerStatementScreen() {
     ...s.laterAdvances.map((a) => ({ a, note: `Comes off later: ${weekName(advanceWeek(a), today)}` })),
     ...olderAdv.map((a) => ({ a, note: 'Already counted in earlier weeks' })),
   ];
+
+  const range = takeBackRange(s, toWeb<WeeklyPayment>(pw.data?.payments ?? []));
+  const canPart = can('payroll.disburse') && !range.locked && (weekAdv.length > 0 || s.laterAdvances.length > 0);
 
   const openMove = (a: SalaryAdvance) => {
     const d = pw.data;
@@ -209,6 +214,7 @@ export default function WorkerStatementScreen() {
               ))}
             </ListGroup>
             <AppText variant="caption" style={{ paddingHorizontal: 16 }}>An advance comes off the week it was given, unless you choose a later one.{can('payroll.disburse') ? ' Tap one to change its week.' : ''}</AppText>
+            {canPart ? <Button title="Take back only part" variant="secondary" compact style={{ marginHorizontal: 16, minHeight: 44 }} onPress={() => setParting(true)} /> : null}
           </View>
         ) : null}
 
@@ -231,6 +237,8 @@ export default function WorkerStatementScreen() {
         <Button title="Salary slip" variant="secondary" style={{ flex: 1 }} onPress={slip} />
         <Button title={due > 0 ? `Pay ${formatINR(due)}` : 'Fully paid'} style={{ flex: 1.4 }} disabled={due <= 0 || !can('payroll.disburse')} onPress={openPay} />
       </View>
+
+      <TakeBackSheet statement={s} max={range.max} today={today} visible={parting} onClose={() => setParting(false)} />
 
       <Sheet visible={!!moving} onClose={() => !move.isPending && setMoving(null)} title="Take back from which week?">
         {moving ? (

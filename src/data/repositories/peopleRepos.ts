@@ -156,6 +156,19 @@ export function useMoveAdvance() {
   });
 }
 
+/** Take back only part of a worker's advances this week; the server splits them and corrects the saved payment. */
+export function useSetTakeBack() {
+  const ws = useWorkspace();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { labourId: string; week: string; take: number; now: number; restWeek?: string }) => {
+      const { error } = await supabase.rpc('set_advance_take_back', { p_labour_id: v.labourId, p_week: v.week, p_take: v.take, p_now: v.now, p_rest_week: v.restWeek });
+      if (error) throw new Error(error.message);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['today', ws.orgId] }),
+  });
+}
+
 /** Queued advances not on the server yet, for the advances list after a refetch. */
 export async function pendingAdvances(): Promise<AdvanceRow[]> {
   const items = await (await getOutboxStore()).listPending('advances');

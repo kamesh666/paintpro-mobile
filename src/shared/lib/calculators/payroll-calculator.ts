@@ -381,6 +381,27 @@ export function computeWorkerWeeklyStatement(
 }
 
 /**
+ * How much of a worker's advances can come off this week: what comes off now, the most that can,
+ * and whether it is final because a later week is paid. set_advance_take_back checks the same.
+ */
+export function takeBackRange(s: WorkerWeeklyStatement, weeklyPaymentsList: WeeklyPayment[]): { now: number; max: number; locked: boolean } {
+  const now = s.totalAdvancesToDeduct;
+  const total = round2(now + s.laterAdvances.reduce((t, a) => t + Number(a.amount || 0), 0));
+  return {
+    now,
+    // Once part is paid, only what is left to pay can still be taken.
+    max: s.amountPaid > 0 ? Math.min(total, round2(now + s.remainingPendingBalance)) : total,
+    locked: weeklyPaymentsList.some(
+      p => p.labour_id === s.labour.id && p.week_start_date > s.weekStartDate && paymentAmountPaid(p) > 0
+    ),
+  };
+}
+
+/** What would be left to pay this week if `take` came off instead of the current advances. */
+export const dueIfTaken = (s: WorkerWeeklyStatement, take: number): number =>
+  Math.max(0, round2(Math.max(0, s.openingBalance + s.grossSalary - take) - s.amountPaid));
+
+/**
  * Crew summary and statements for one week.
  */
 export function computeWeeklyPayrollOverview(

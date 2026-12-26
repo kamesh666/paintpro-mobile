@@ -138,6 +138,7 @@ export type Database = {
           payment_mode: string
           reason: string | null
           settled_in_payment_id: string | null
+          split_from: string | null
           user_id: string
         }
         Insert: {
@@ -152,6 +153,7 @@ export type Database = {
           payment_mode?: string
           reason?: string | null
           settled_in_payment_id?: string | null
+          split_from?: string | null
           user_id?: string
         }
         Update: {
@@ -166,6 +168,7 @@ export type Database = {
           payment_mode?: string
           reason?: string | null
           settled_in_payment_id?: string | null
+          split_from?: string | null
           user_id?: string
         }
         Relationships: []
@@ -1868,6 +1871,10 @@ export type Database = {
     }
     Functions: {
       move_advance_week: { Args: { p_advance_id: string; p_week: string }; Returns: Json }
+      set_advance_take_back: {
+        Args: { p_labour_id: string; p_week: string; p_take: number; p_now: number; p_rest_week?: string }
+        Returns: Json
+      }
       disburse_weekly_payroll: {
         Args: {
           p_advance_ids?: string[]

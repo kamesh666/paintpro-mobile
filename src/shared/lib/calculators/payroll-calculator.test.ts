@@ -8,6 +8,8 @@ import {
   calculateWorkerPreviousPendingBalance,
   computeWeeklyPayrollOverview,
   computeWorkerWeeklyStatement,
+  dueIfTaken,
+  takeBackRange,
   dedupeWeeklyPayments,
   groupDuplicateWeeklyPayments,
   paymentAmountPaid,
@@ -275,5 +277,33 @@ describe('advance taken back in a later week', () => {
   it('cannot move once a later week is paid', () => {
     const later = [...paid, pay('p2', 'L1', W[1], 100)];
     expect(advanceWeekChoices(given[1], L1, attendance, given, later, '2026-12-30')).toEqual([]);
+  });
+});
+
+describe('taking back part of the advances', () => {
+  const attendance = [att('L1', '2026-12-21', 7200)];
+  const advances = [adv('L1', '2026-12-22', 200), adv('L1', '2026-12-23', 1500)];
+  const st = (list: SalaryAdvance[], payments: WeeklyPayment[]) =>
+    computeWorkerWeeklyStatement(L1, '2026-12-21', '2026-12-27', attendance, list, payments);
+  const part = [pay('p1', 'L1', '2026-12-21', 3000)];
+
+  it('shows what is left to pay for the amount typed', () => {
+    const s = st(advances, part);
+    expect(takeBackRange(s, part)).toEqual({ now: 1700, max: 1700, locked: false });
+    expect(dueIfTaken(s, 1700)).toBe(s.remainingPendingBalance);
+    expect(dueIfTaken(s, 500)).toBe(3700);
+    expect(dueIfTaken(st(advances, []), 9000)).toBe(0);
+  });
+
+  it('counts what was put off, up to what is left to pay', () => {
+    const split = [advances[0], adv('L1', '2026-12-23', 300), { ...adv('L1', '2026-12-23', 1200), deduct_week: '2026-12-28' }] as SalaryAdvance[];
+    expect(takeBackRange(st(split, part), part)).toEqual({ now: 500, max: 1700, locked: false });
+    const nearly = [pay('p1', 'L1', '2026-12-21', 6600)];
+    expect(takeBackRange(st(split, nearly), nearly).max).toBe(600);
+  });
+
+  it('is final once a later week is paid', () => {
+    const later = [...part, pay('p2', 'L1', '2026-12-28', 100)];
+    expect(takeBackRange(st(advances, later), later).locked).toBe(true);
   });
 });
