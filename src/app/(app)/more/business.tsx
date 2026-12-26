@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
+import { goBack } from '@/components/tabOrigins';
 import { useRole, useWorkspace } from '@/auth/AuthProvider';
 import { useSync } from '@/data/SyncProvider';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -52,7 +53,7 @@ function BusinessForm({ initial }: { initial: Business }) {
     const days = Number(validity);
     if (!Number.isInteger(days) || days < 1 || days > 365) return setError('Quote validity should be 1 to 365 days.');
     save.mutate({ ...b, gstin, pan, bank: { ...b.bank, ifsc }, validityDays: days }, {
-      onSuccess: () => router.back(),
+      onSuccess: () => goBack(),
       onError: (e) => toast.error("Couldn't save", (e as Error).message),
     });
   };
@@ -68,7 +69,7 @@ function BusinessForm({ initial }: { initial: Business }) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.canvas }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ModalBar title="Business details" onCancel={() => router.back()} action={save.isPending ? 'Saving…' : 'Save'} onAction={submit} actionDisabled={!online || save.isPending} />
+      <ModalBar title="Business details" onCancel={() => goBack()} action={save.isPending ? 'Saving…' : 'Save'} onAction={submit} actionDisabled={!online || save.isPending} />
       <ScrollView contentContainerStyle={{ gap: 18, paddingTop: 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
         {!online ? <View style={{ paddingHorizontal: 16 }}><Banner>Needs internet to save business details.</Banner></View> : null}
         <AppText variant="caption" style={{ paddingHorizontal: 20 }}>

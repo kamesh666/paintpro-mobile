@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { goBack } from '@/components/tabOrigins';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBusiness } from '@/features/business/useBusiness';
 import { shareHtmlAsPdf } from '@/data/repositories/payRepos';
@@ -78,7 +79,7 @@ export default function EstimateEditor() {
     { text: 'Duplicate', onPress: () => { const c = duplicate(draft.id); if (c) router.replace({ pathname: '/more/estimates/[id]', params: { id: c.id } }); } },
     { text: 'Delete', style: 'destructive', onPress: () => Alert.alert('Delete this estimate?', "It's only on this phone, so it can't be brought back.", [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { router.back(); remove(draft.id); } },
+      { text: 'Delete', style: 'destructive', onPress: () => { goBack(); remove(draft.id); } },
     ]) },
     { text: 'Cancel', style: 'cancel' },
   ]);

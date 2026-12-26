@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Switch, View } from 'react-native';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { goBack } from '@/components/tabOrigins';
 import { format } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
 import { useLabours } from '@/data/repositories/fieldRepos';
@@ -68,7 +69,7 @@ export default function PainterFormScreen() {
     save.mutate({ ...candidate, id: existing?.id, user_id: existing?.user_id }, {
       onSuccess: () => {
         if (wageChanged) toast.info('Wage updated', 'Applies to attendance from now on. Days already marked keep their old wage.');
-        router.back();
+        goBack();
       },
       onError: (err) => toast.error("Couldn't save", (err as Error).message),
     });

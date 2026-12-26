@@ -17,10 +17,10 @@ export function hidesTabBar(segments: string[]): boolean {
 }
 
 /**
- * Whether tapping a tab goes to its first page instead of the page left open there. Always for More;
+ * Whether tapping a tab goes to its first page instead of the page left open there. Always for More and Pay;
  * for Projects only from a project, so a half-filled form there (new project, daily report) is kept.
  */
 export function opensOwnList(tab: string, topPage?: string): boolean {
   if (!topPage || topPage === 'index') return false;
-  return tab === 'more' || (tab === 'sites' && topPage === '[id]');
+  return tab === 'more' || tab === 'pay' || (tab === 'sites' && topPage === '[id]');
 }

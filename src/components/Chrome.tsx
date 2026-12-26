@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { goBack } from './tabOrigins';
 import { useTheme } from '@/theme/ThemeProvider';
 import { font, radius, touch } from '@/theme/tokens';
 import { useSync } from '@/data/SyncProvider';
@@ -33,7 +34,7 @@ export function ScreenHeader({ title, subtitle, right, back, onBack }: {
   return (
     <View style={[styles.hd, { paddingTop: insets.top + 8 }]}>
       {back ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${back}`} onPress={onBack ?? (() => router.back())}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${back}`} onPress={onBack ?? (() => goBack())}
           hitSlop={8} style={styles.backLink}>
           <Icon name="back" size={22} color={colors.accInk} strokeWidth={2.4} />
           <AppText style={{ fontSize: 17, lineHeight: 22, color: colors.accInk }}>{back}</AppText>
@@ -58,7 +59,7 @@ export function ModalBar({ title, cancel = 'Cancel', onCancel, action, onAction,
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.modal, { paddingTop: insets.top }]}>
-      <Pressable accessibilityRole="button" onPress={onCancel ?? (() => router.back())} hitSlop={8} style={styles.modalSide}>
+      <Pressable accessibilityRole="button" onPress={onCancel ?? (() => goBack())} hitSlop={8} style={styles.modalSide}>
         <AppText style={{ fontSize: 17, lineHeight: 22, color: colors.accInk }}>{cancel}</AppText>
       </Pressable>
       <AppText variant="title3" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{title}</AppText>
@@ -79,7 +80,7 @@ export function NavBar({ title, onBack, transparent, right }: { title?: string; 
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.nav, { paddingTop: insets.top + 4, backgroundColor: transparent ? 'transparent' : colors.canvas }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack ?? (() => router.back())} style={styles.ib}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack ?? (() => goBack())} style={styles.ib}>
         <Icon name="back" size={24} color={colors.accInk} strokeWidth={2.4} />
       </Pressable>
       <View style={{ flex: 1 }}>{title ? <AppText variant="title2" numberOfLines={1}>{title}</AppText> : null}</View>

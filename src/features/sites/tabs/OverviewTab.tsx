@@ -108,7 +108,7 @@ export function OverviewTab({ site }: { site: SiteRow }) {
 
       <View style={{ paddingHorizontal: 16 }}>
         <Button title="Mark attendance here" icon="attendance" variant="secondary"
-          onPress={() => router.push({ pathname: '/attendance', params: { site: site.id } })} />
+          onPress={() => router.push({ pathname: '/attendance', params: { site: site.id, at: String(Date.now()) } })} />
       </View>
     </Screen>
   );
