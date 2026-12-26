@@ -1,6 +1,7 @@
 import type { Attendance, SalaryAdvance, WeeklyPayment } from '../../types';
 import type { Labour } from '../../types';
 import {
+  advanceWeekChoices,
   calculateWeekRange,
   calculateWorkerLedger,
   calculateWorkerOpeningBalance,
@@ -226,5 +227,53 @@ describe('ledger with over-recorded payments', () => {
       [pay('p1', 'L1', '2026-09-21', 800)],
     );
     expect(r).toEqual({ balance: -810, overpaid: 0 });
+  });
+});
+
+describe('advance taken back in a later week', () => {
+  // The owner's own example: 9 shifts, two advances, ₹3,000 already paid.
+  const W = ['2026-12-21', '2026-12-28', '2027-01-04'];
+  const attendance = [att('L1', '2026-12-21', 7200), att('L1', '2026-12-29', 5000)];
+  const given = [
+    { ...adv('L1', '2026-12-22', 200), id: 'a1' },
+    { ...adv('L1', '2026-12-23', 1500), id: 'a2' },
+  ] as SalaryAdvance[];
+  const moved = given.map(a => ({ ...a, deduct_week: W[1] })) as SalaryAdvance[];
+  const paid = [pay('p1', 'L1', W[0], 3000)];
+
+  it('leaves the week it was given and comes off the chosen one', () => {
+    expect(computeWorkerWeeklyStatement(L1, W[0], '2026-12-27', attendance, given, paid).remainingPendingBalance).toBe(2500);
+    const st = computeWorkerWeeklyStatement(L1, W[0], '2026-12-27', attendance, moved, paid);
+    expect(st).toMatchObject({ totalAdvancesToDeduct: 0, totalPayableAmount: 7200, remainingPendingBalance: 4200, advanceIds: [] });
+    expect(st.laterAdvances.map(a => a.id)).toEqual(['a1', 'a2']);
+    const next = computeWorkerWeeklyStatement(L1, W[1], '2027-01-03', attendance, moved, [pay('p1', 'L1', W[0], 7200)]);
+    expect(next).toMatchObject({ openingBalance: 0, totalAdvancesToDeduct: 1700, totalPayableAmount: 3300, advanceIds: ['a1', 'a2'] });
+  });
+
+  it('ends at the same balance either way', () => {
+    expect(calculateWorkerOpeningBalance('L1', W[2], attendance, moved, paid)).toBe(
+      calculateWorkerOpeningBalance('L1', W[2], attendance, given, paid)
+    );
+  });
+
+  it('ignores a week before the advance was given', () => {
+    const odd = [{ ...given[1], deduct_week: '2026-12-14' }] as SalaryAdvance[];
+    expect(computeWorkerWeeklyStatement(L1, W[0], '2026-12-27', attendance, odd, []).totalAdvancesToDeduct).toBe(1500);
+  });
+
+  it('offers this week and the next four', () => {
+    const c = advanceWeekChoices(given[1], L1, attendance, given, paid, '2026-12-26');
+    expect(c).toEqual(['2026-12-21', '2026-12-28', '2027-01-04', '2027-01-11', '2027-01-18']);
+  });
+
+  it('can come back to a part-paid week only while it still fits', () => {
+    expect(advanceWeekChoices(moved[1], L1, attendance, moved, paid, '2026-12-26')[0]).toBe(W[0]);
+    const full = [pay('p1', 'L1', W[0], 7200)];
+    expect(advanceWeekChoices(moved[1], L1, attendance, moved, full, '2026-12-26')[0]).toBe(W[1]);
+  });
+
+  it('cannot move once a later week is paid', () => {
+    const later = [...paid, pay('p2', 'L1', W[1], 100)];
+    expect(advanceWeekChoices(given[1], L1, attendance, given, later, '2026-12-30')).toEqual([]);
   });
 });

@@ -44,6 +44,7 @@ export function salarySlipHtml(s: WorkerWeeklyStatement, ctx: {
     ${line('To pay', formatINR(s.totalPayableAmount), 'tot')}
     ${line(`Paid${s.paidDate ? ` (${day(s.paidDate)}${s.paymentMode ? `, ${s.paymentMode}` : ''})` : ''}`, formatINR(s.amountPaid))}
     ${line('Balance moving to next week', formatINR(left))}
+    ${s.laterAdvances.length ? line('Advance to take back in a later week', formatINR(s.laterAdvances.reduce((t, a) => t + Number(a.amount), 0))) : ''}
     ${s.advanceCarriedForward ? line('Advance still to recover', formatINR(s.advanceCarriedForward)) : ''}
   </table>
   <div class="foot">Generated on ${esc(new Date().toLocaleString('en-IN'))}.</div>

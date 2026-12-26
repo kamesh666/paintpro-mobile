@@ -198,6 +198,8 @@ export interface SalaryAdvance {
   payment_mode: PaymentMode;
   is_settled: boolean;
   settled_in_payment_id?: string | null;
+  /** Monday of the week it is taken back from pay. Empty = the week it was given. */
+  deduct_week?: string | null;
   created_at: string;
 }
 

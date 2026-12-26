@@ -13,6 +13,10 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Sheet } from '@/components/Sheet';
+import { WeekPicker } from '@/components/WeekPicker';
+import { newAdvanceWeeks, weekName } from '@/features/pay/takeBack';
+import { weekOverview } from '@/features/pay/logic';
+import { advanceDay, advanceWeek, calculateWeekRange } from '@shared/lib/calculators/payroll-calculator';
 import { Fab, OptionRow, SearchField } from '@/components/Controls';
 import { NavBar, Screen, Segmented } from '@/components/Chrome';
 import { Avatar, EmptyState, FigureGrid, ListGroup } from '@/components/Surfaces';
@@ -28,6 +32,7 @@ export default function AdvancesScreen() {
   const { colors } = useTheme();
   const { can } = useRole();
   const data = useTodayData();
+  const today = format(new Date(), 'yyyy-MM-dd');
   const [view, setView] = useState<'open' | 'settled'>('open');
   const [giveFor, setGiveFor] = useState<string | null | undefined>(params.give);
 
@@ -35,6 +40,15 @@ export default function AdvancesScreen() {
   const advances = data.data?.advances ?? [];
   const groups = useMemo(() => groupAdvances(advances, labours, view === 'settled'), [advances, labours, view]);
   const open = useMemo(() => groupAdvances(advances, labours, false), [advances, labours]);
+  /** Already fully paid for that day's week: an advance taken back then would never come off. */
+  const paidUp = (labourId: string, date: string) => {
+    const d = data.data;
+    if (!d?.payments) return false; // a supervisor can't see payments
+    const w = calculateWeekRange(date);
+    const s = weekOverview({ labours: d.labours.filter((l) => l.id === labourId), weekStart: w.weekStartDate, weekEnd: w.weekEndDate, attendance: d.attendance, advances: d.advances, payments: d.payments })
+      .overview.statements[0];
+    return !!s && s.amountPaid > 0 && s.isFullySettled;
+  };
   const openCount = open.reduce((s, g) => s + g.items.length, 0);
 
   return (
@@ -66,7 +80,7 @@ export default function AdvancesScreen() {
                     {g.items.map((a) => (
                       <View key={a.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                         <AppText variant="caption" style={{ flex: 1 }} numberOfLines={1}>
-                          {format(parseISO(a.date), 'd MMM')} · {a.payment_mode}{a.reason ? ` · ${a.reason}` : ''}
+                          {format(parseISO(a.date), 'd MMM')} · {a.payment_mode}{!a.is_settled && advanceDay(a) !== a.date ? ` · comes off ${weekName(advanceWeek(a), today).toLowerCase()}` : ''}{a.reason ? ` · ${a.reason}` : ''}
                         </AppText>
                         <AppText variant="caption" numeric>{formatINR(Number(a.amount))}</AppText>
                       </View>
@@ -77,18 +91,18 @@ export default function AdvancesScreen() {
             </ListGroup>
           )}
         <AppText variant="caption" style={{ paddingHorizontal: 16, paddingBottom: 72 }}>
-          Advances are taken back when you pay the week. Pick which ones on the painter's statement.
+          An advance comes off the week it was given, unless you choose a later one. The owner can change the week on the painter’s pay screen.
         </AppText>
       </Screen>
       {can('advances.give') ? <Fab label="Give advance" onPress={() => setGiveFor(null)} /> : null}
       <GiveSheet visible={giveFor !== undefined} presetLabourId={giveFor ?? null}
-        labours={labours.filter(isActivePainter)} onClose={() => setGiveFor(undefined)} />
+        labours={labours.filter(isActivePainter)} paidUp={paidUp} onClose={() => setGiveFor(undefined)} />
     </View>
   );
 }
 
-function GiveSheet({ visible, presetLabourId, labours, onClose }: {
-  visible: boolean; presetLabourId: string | null; labours: { id: string; name: string; role: string }[]; onClose: () => void;
+function GiveSheet({ visible, presetLabourId, labours, paidUp, onClose }: {
+  paidUp: (labourId: string, date: string) => boolean; visible: boolean; presetLabourId: string | null; labours: { id: string; name: string; role: string }[]; onClose: () => void;
 }) {
   const toast = useToast();
   const { colors } = useTheme();
@@ -99,23 +113,28 @@ function GiveSheet({ visible, presetLabourId, labours, onClose }: {
   const [reason, setReason] = useState('');
   const [mode, setMode] = useState<(typeof MODES)[number]>('Cash');
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [later, setLater] = useState(0); // weeks after the one it is given in
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
-    setLabourId(presetLabourId); setQ(''); setAmount(''); setReason(''); setMode('Cash');
+    setLabourId(presetLabourId); setQ(''); setAmount(''); setReason(''); setMode('Cash'); setLater(0);
     setDate(format(new Date(), 'yyyy-MM-dd')); setError(null);
   }, [visible, presetLabourId]);
 
   const chosen = labours.find((l) => l.id === labourId);
   const matches = labours.filter((l) => l.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6);
 
+  const goodDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date));
+  const weeks = goodDate ? newAdvanceWeeks(date) : [];
+  const alreadyPaid = later === 0 && goodDate && !!chosen && paidUp(chosen.id, date);
+
   const submit = () => {
     const n = Number(amount);
     if (!chosen) return setError('Pick a painter.');
     if (!Number.isFinite(n) || n <= 0) return setError('Enter the amount given.');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError('Date must be YYYY-MM-DD.');
-    give.mutate({ labour_id: chosen.id, amount: Math.round(n), reason, payment_mode: mode, date }, {
+    if (!goodDate) return setError('Date must be YYYY-MM-DD.');
+    give.mutate({ labour_id: chosen.id, amount: Math.round(n), reason, payment_mode: mode, date, deduct_week: later ? weeks[later] : undefined }, {
       onSuccess: (r) => {
         onClose();
         toast.ok(`Advance of ${formatINR(Math.round(n))} to ${chosen.name}`, { body: r.offline ? 'Saved on this phone; it uploads when you’re online.' : undefined, undo: r.undo });
@@ -150,6 +169,13 @@ function GiveSheet({ visible, presetLabourId, labours, onClose }: {
         <OptionRow label="Paid by" options={MODES} value={mode} onChange={setMode} />
         <Field label="Reason" value={reason} onChangeText={setReason} placeholder="Optional, e.g. rent, travel" />
         <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} error={error} />
+        {weeks.length ? (
+          <View style={{ gap: 6 }}>
+            <AppText variant="label">Take back from</AppText>
+            <WeekPicker label="Take back from" weeks={weeks} value={weeks[later]} today={format(new Date(), 'yyyy-MM-dd')} onChange={(w) => setLater(weeks.indexOf(w))} />
+            {alreadyPaid ? <AppText variant="caption" tone="bad">{chosen.name} is already fully paid for this week. Choose a later week, or this advance won’t come off their pay.</AppText> : null}
+          </View>
+        ) : null}
         <Button title="Record advance" onPress={submit} loading={give.isPending} full />
       </ScrollView>
     </Sheet>

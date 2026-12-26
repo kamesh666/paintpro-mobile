@@ -1,6 +1,6 @@
 import { Labour, Attendance, SalaryAdvance, WeeklyPayment, PaymentMode, PaymentStatus } from '../../types';
 import { WorkerWeeklyStatement, WeeklyPayrollOverviewSummary, DuplicatePaymentGroup } from '../../types/payroll';
-import { getMondayAndSundayOfWeek, formatWeekLabel, isCurrentWeek } from '../../utils/dateUtils';
+import { getMondayAndSundayOfWeek, getNextWeek, formatWeekLabel, isCurrentWeek } from '../../utils/dateUtils';
 
 const round2 = (n: number) => Math.round(Number(n || 0) * 100) / 100;
 
@@ -133,6 +133,55 @@ const mondayOf = (date: string) => {
   return m;
 };
 
+/** The day an advance counts against pay: the day it was given, or the Monday of the later week chosen for it. */
+export const advanceDay = (a: Pick<SalaryAdvance, 'date' | 'deduct_week'>): string =>
+  a.deduct_week && a.deduct_week > a.date ? a.deduct_week : a.date;
+
+/** Monday of the week an advance is taken back in. */
+export const advanceWeek = (a: Pick<SalaryAdvance, 'date' | 'deduct_week'>): string => mondayOf(advanceDay(a));
+
+/**
+ * Weeks (Mondays) an advance can be taken back in, soonest first. Empty when it can't move:
+ * a later week is already paid, so moving it would change pay that is finished.
+ * A week that is part paid is offered only if the advance still fits in what is left to pay;
+ * otherwise it would count as overpaid and never come back. move_advance_week checks the same.
+ */
+export function advanceWeekChoices(
+  advance: SalaryAdvance,
+  labour: Labour,
+  attendanceList: Attendance[],
+  advancesList: SalaryAdvance[],
+  weeklyPaymentsList: WeeklyPayment[],
+  today: string
+): string[] {
+  const given = mondayOf(advance.date);
+  const current = advanceWeek(advance);
+  const lastPaid = weeklyPaymentsList
+    .filter(p => p.labour_id === labour.id && paymentAmountPaid(p) > 0)
+    .reduce((m, p) => (p.week_start_date > m ? p.week_start_date : m), '');
+  if (lastPaid > current) return [];
+
+  const thisWeek = mondayOf(today);
+  const nearest = current < thisWeek ? current : thisWeek;
+  const start = [given, lastPaid, nearest].sort()[2];
+  const last = getNextWeeks(thisWeek > start ? thisWeek : start, 4);
+  const weeks: string[] = [];
+  for (let w = start; w <= last; w = getNextWeeks(w, 1)) weeks.push(w);
+  if (!weeks.includes(current)) weeks.push(current);
+
+  return weeks.sort().filter(w => {
+    if (w === current || w !== lastPaid) return true;
+    const st = computeWorkerWeeklyStatement(labour, w, getMondayAndSundayOfWeek(w).sunday, attendanceList, advancesList, weeklyPaymentsList);
+    return Number(advance.amount || 0) <= st.remainingPendingBalance;
+  });
+}
+
+const getNextWeeks = (monday: string, n: number) => {
+  let w = monday;
+  for (let i = 0; i < n; i++) w = getNextWeek(w).monday;
+  return w;
+};
+
 export interface WorkerLedgerResult {
   /** Signed balance at the start of the target week (+ owed to painter, − advance to recover). */
   balance: number;
@@ -175,8 +224,8 @@ export function calculateWorkerLedger(
     week(mondayOf(a.date)).net += Number(a.wage_for_day || 0);
   }
   for (const a of advancesList) {
-    if (a.labour_id !== labourId || a.date >= targetWeekStartDate) continue;
-    week(mondayOf(a.date)).net -= Number(a.amount || 0);
+    if (a.labour_id !== labourId || advanceDay(a) >= targetWeekStartDate) continue;
+    week(advanceWeek(a)).net -= Number(a.amount || 0);
   }
   for (const p of dedupeWeeklyPayments(
     weeklyPaymentsList.filter(p => p.labour_id === labourId && p.week_start_date < targetWeekStartDate)
@@ -229,7 +278,7 @@ export function calculateWorkerPreviousPendingBalance(
  *
  *   B  opening balance (signed, see calculateWorkerOpeningBalance)
  *   G  wages earned Mon–Sun
- *   A  advances given Mon–Sun
+ *   A  advances taken back this week (given Mon–Sun, or moved here with deduct_week)
  *   T  = B + G − A
  *   Payable = max(0, T); a negative T is an advance carried into next week.
  *   Remaining = max(0, Payable − paid this week)
@@ -249,16 +298,20 @@ export function computeWorkerWeeklyStatement(
   const totalDaysWorked = weekAttendance.length;
   const grossSalary = round2(weekAttendance.reduce((sum, a) => sum + Number(a.wage_for_day || 0), 0));
 
-  // Advances that count against this week (by date).
+  // Advances that count against this week: given in it, or moved to it.
   const weekAdvances = advancesList.filter(
-    a => a.labour_id === labour.id && a.date >= weekStartDate && a.date <= weekEndDate
+    a => a.labour_id === labour.id && advanceDay(a) >= weekStartDate && advanceDay(a) <= weekEndDate
+  );
+  // Already given, but put off to a later week: shown, not deducted, and not settled by this week's payment.
+  const laterAdvances = advancesList.filter(
+    a => a.labour_id === labour.id && a.date <= weekEndDate && advanceDay(a) > weekEndDate
   );
   const totalAdvancesToDeduct = round2(weekAdvances.reduce((sum, a) => sum + Number(a.amount || 0), 0));
 
   // Older advances still flagged unsettled are already inside the opening balance;
   // they are listed (and marked settled on payment) for bookkeeping only.
   const olderUnsettled = advancesList.filter(
-    a => a.labour_id === labour.id && !a.is_settled && a.date < weekStartDate
+    a => a.labour_id === labour.id && !a.is_settled && advanceDay(a) < weekStartDate
   );
   const unsettledAdvances = [...weekAdvances, ...olderUnsettled];
   const advanceIds = unsettledAdvances.map(a => a.id);
@@ -304,6 +357,7 @@ export function computeWorkerWeeklyStatement(
     totalDaysWorked,
     grossSalary,
     unsettledAdvances,
+    laterAdvances,
     totalAdvancesToDeduct,
     advanceIds,
     openingBalance,

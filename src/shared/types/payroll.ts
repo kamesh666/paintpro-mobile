@@ -9,6 +9,8 @@ export interface WorkerWeeklyStatement {
   totalDaysWorked: number;
   grossSalary: number; // G
   unsettledAdvances: SalaryAdvance[];
+  /** Given by the end of this week but put off to a later one. */
+  laterAdvances: SalaryAdvance[];
   totalAdvancesToDeduct: number; // A
   advanceIds: string[];
   /** Signed balance at the start of the week: + salary owed, − advance still to recover. */

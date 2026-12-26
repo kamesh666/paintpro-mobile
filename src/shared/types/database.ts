@@ -130,6 +130,7 @@ export type Database = {
           amount: number
           created_at: string
           date: string
+          deduct_week: string | null
           id: string
           is_settled: boolean
           labour_id: string
@@ -143,6 +144,7 @@ export type Database = {
           amount: number
           created_at?: string
           date?: string
+          deduct_week?: string | null
           id: string
           is_settled?: boolean
           labour_id: string
@@ -156,6 +158,7 @@ export type Database = {
           amount?: number
           created_at?: string
           date?: string
+          deduct_week?: string | null
           id?: string
           is_settled?: boolean
           labour_id?: string
@@ -1864,6 +1867,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      move_advance_week: { Args: { p_advance_id: string; p_week: string }; Returns: Json }
       disburse_weekly_payroll: {
         Args: {
           p_advance_ids?: string[]

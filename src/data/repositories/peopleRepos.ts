@@ -96,11 +96,12 @@ export function useGiveAdvance() {
   const qc = useQueryClient();
   return useMutation({
     networkMode: 'always',
-    mutationFn: async (input: { labour_id: string; date: string; amount: number; reason?: string; payment_mode: 'Cash' | 'PhonePe' | 'GPay' }) => {
+    mutationFn: async (input: { labour_id: string; date: string; amount: number; reason?: string; payment_mode: 'Cash' | 'PhonePe' | 'GPay'; deduct_week?: string }) => {
       const row: AdvanceRow = {
         id: newId('adv'), org_id: ws.orgId, user_id: ws.org?.owner_id ?? ws.userId, labour_id: input.labour_id,
         date: input.date, amount: input.amount, reason: input.reason?.trim() || null, payment_mode: input.payment_mode,
         is_settled: false, settled_in_payment_id: null, created_at: new Date().toISOString(),
+        ...(input.deduct_week ? { deduct_week: input.deduct_week } : {}),
       } as AdvanceRow;
       const item = await sync.queue({ entity: 'advances', op: 'upsert', payload: row as unknown as Record<string, unknown> });
       qc.setQueriesData<{ advances: AdvanceRow[] }>({ queryKey: ['today', ws.orgId] }, (old) =>
@@ -112,6 +113,19 @@ export function useGiveAdvance() {
       };
       return { row, offline: !sync.online, undo };
     },
+  });
+}
+
+/** Take an advance back in another week. Online-only and owner only: the server also corrects the week's saved payment. */
+export function useMoveAdvance() {
+  const ws = useWorkspace();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, week }: { id: string; week: string }) => {
+      const { error } = await supabase.rpc('move_advance_week', { p_advance_id: id, p_week: week });
+      if (error) throw new Error(error.message);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['today', ws.orgId] }),
   });
 }
 
