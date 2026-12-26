@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useSegments } from 'expo-router';
-import { StackActions } from 'expo-router/react-navigation';
-import { hidesTabBar, isHiddenTab } from './tabHidden';
+import { router, useSegments } from 'expo-router';
+import { hidesTabBar, isHiddenTab, opensOwnList } from './tabHidden';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -46,13 +45,12 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               onPress={() => {
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                 if (event.defaultPrevented) return;
-                // More is a menu: its tab always opens the menu, not the last tool left open there
-                // (tools opened from Today's tiles live on the More tab too).
-                if (!focused) navigateToTab(route.key);
-                if (name === 'more') {
-                  const stack = (route as { state?: { key?: string; index?: number } }).state;
-                  if (stack?.key && (stack.index ?? 0) > 0) descriptors[route.key].navigation.dispatch({ ...StackActions.popToTop(), target: stack.key });
-                }
+                // More opens its menu and Projects its list, not the tool or project left open there.
+                // dismissTo also works for a page opened from Today, with no menu or list under it to go back to.
+                const stack = (route as { state?: { index?: number; routes: { name: string }[] } }).state;
+                const top = stack?.routes[stack.index ?? stack.routes.length - 1]?.name;
+                if (opensOwnList(name, top)) router.dismissTo(name === 'more' ? '/more' : '/sites');
+                else if (!focused) navigateToTab(route.key);
               }}
               style={[styles.item, focused && { backgroundColor: colors.surface, boxShadow: '0px 2px 8px rgba(0,0,0,0.10)' }]}
             >

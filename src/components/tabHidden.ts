@@ -15,3 +15,12 @@ export function hidesTabBar(segments: string[]): boolean {
   const i = segments.indexOf('sites');
   return i >= 0 && segments[i + 1] === '[id]';
 }
+
+/**
+ * Whether tapping a tab goes to its first page instead of the page left open there. Always for More;
+ * for Projects only from a project, so a half-filled form there (new project, daily report) is kept.
+ */
+export function opensOwnList(tab: string, topPage?: string): boolean {
+  if (!topPage || topPage === 'index') return false;
+  return tab === 'more' || (tab === 'sites' && topPage === '[id]');
+}
