@@ -33,6 +33,8 @@ export function ListGroup({ children }: { children: ReactNode }) {
 type RowProps = {
   title: string;
   subtitle?: string;
+  /** Extra line under the subtitle. */
+  below?: ReactNode;
   left?: ReactNode;
   right?: ReactNode;
   onPress?: () => void;
@@ -41,7 +43,7 @@ type RowProps = {
   accessibilityLabel?: string;
 };
 
-export function ListRow({ title, subtitle, left, right, onPress, chevron, titleTone = 'ink', accessibilityLabel }: RowProps) {
+export function ListRow({ title, subtitle, below, left, right, onPress, chevron, titleTone = 'ink', accessibilityLabel }: RowProps) {
   const { colors } = useTheme();
   const content = (
     <>
@@ -49,6 +51,7 @@ export function ListRow({ title, subtitle, left, right, onPress, chevron, titleT
       <View style={styles.grow}>
         <AppText variant="bodyMedium" tone={titleTone} numberOfLines={1}>{title}</AppText>
         {subtitle ? <AppText variant="caption" numberOfLines={2}>{subtitle}</AppText> : null}
+        {below}
       </View>
       {right}
       {chevron ? <Icon name="chevronRight" size={16} color={colors.ink3} strokeWidth={2.2} /> : null}

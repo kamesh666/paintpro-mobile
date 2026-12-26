@@ -13,6 +13,8 @@ import { Card, Chip, EmptyState, FigureGrid, ListGroup, ListRow, SectionTitle } 
 import { useSitesWithMoney } from '@/features/sites/useSiteData';
 import { itemTotals, levelChip, siteMaterialLines, type ItemTotal } from '@/features/materials/logic';
 import { ListSkeleton } from '@/components/Skeleton';
+import { shadeText } from '@/features/shades/materialShade';
+import { ShadeTag } from '@/features/shades/ShadeTag';
 
 type View_ = 'sites' | 'items';
 type Scope = 'Ongoing' | 'all';
@@ -42,7 +44,7 @@ export default function MaterialsScreen() {
   const alerts = budgets ? lines.filter((l) => l.level === 'over' || l.level === 'slight') : [];
   const near = budgets ? lines.filter((l) => l.level === 'near') : [];
   const needle = q.trim().toLowerCase();
-  const shownItems = needle ? items.filter((i) => `${i.name} ${i.brand} ${i.category}`.toLowerCase().includes(needle)) : items;
+  const shownItems = needle ? items.filter((i) => `${i.name} ${i.brand} ${i.category} ${i.shades.map(shadeText).join(' ')}`.toLowerCase().includes(needle)) : items;
   const openSite = (id: string) => router.push({ pathname: '/sites/[id]', params: { id, tab: 'Materials' } });
 
   return (
@@ -94,12 +96,13 @@ export default function MaterialsScreen() {
           )
         ) : (
           <>
-            <View style={{ paddingHorizontal: 16 }}><SearchField value={q} onChange={setQ} placeholder="Search item, brand or category" /></View>
+            <View style={{ paddingHorizontal: 16 }}><SearchField value={q} onChange={setQ} placeholder="Search item, brand or shade" /></View>
             {shownItems.length === 0 ? <EmptyState title={items.length ? 'Nothing matches' : 'No materials yet'} /> : (
               <ListGroup>
                 {shownItems.map((i) => (
                   <ListRow key={i.key} title={i.name} chevron onPress={() => setOpen(i)}
                     subtitle={`${qtyText(i.qty)} ${i.unit} · ${i.sites.length} ${i.sites.length === 1 ? 'site' : 'sites'} · avg ${formatINR(i.rate)}/${i.unit}`}
+                    below={i.shades[0] ? <ShadeTag shade={i.shades[0]} more={i.shades.length - 1} /> : null}
                     right={<AppText variant="title3" numeric>{formatINR(i.cost)}</AppText>} />
                 ))}
               </ListGroup>
@@ -120,6 +123,17 @@ export default function MaterialsScreen() {
             <AppText variant="caption" style={{ fontSize: 14 }}>
               {open.brand} · {open.category} · {qtyText(open.qty)} {open.unit} for {formatINR(open.cost)} · last sent {format(parseISO(open.lastDate), 'd MMM')}
             </AppText>
+            {open.shades.length ? (
+              <View style={{ gap: 10 }}>
+                <SectionTitle title={open.shades.length === 1 ? 'Shade' : 'Shades'} />
+                {open.shades.map((h) => (
+                  <View key={`${h.brand}|${h.color_code}|${h.shade_name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ flex: 1 }}><ShadeTag shade={h} large /></View>
+                    <AppText variant="bodyMedium" numeric>{qtyText(h.qty)} {open.unit}</AppText>
+                  </View>
+                ))}
+              </View>
+            ) : null}
             <SectionTitle title="Where it went" />
             {open.sites.map((s) => (
               <View key={s.siteId} style={{ gap: 4 }}>
