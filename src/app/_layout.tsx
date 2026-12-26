@@ -13,7 +13,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { ToastProvider } from '@/components/Toast';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
-import { queryClient, queryPersister } from '@/data/queryClient';
+import { keepOnPhone, queryClient, queryPersister } from '@/data/queryClient';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { SyncProvider } from '@/data/SyncProvider';
 
@@ -65,7 +65,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister: queryPersister, maxAge: 7 * 24 * 60 * 60 * 1000 }}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister: queryPersister, maxAge: 7 * 24 * 60 * 60 * 1000, dehydrateOptions: { shouldDehydrateQuery: keepOnPhone } }}>
           <AuthProvider>
             <SyncGate>
               <ToastProvider>

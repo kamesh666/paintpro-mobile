@@ -46,6 +46,33 @@ export function useSaveUpiId(labourId: string) {
   });
 }
 
+/** Save a worker's whole bank record: account, IFSC, bank, branch and UPI ID. Online-only and contractor only (RLS). */
+export function useSaveBankDetails(labourId: string) {
+  const ws = useWorkspace();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (row: Pick<BankRow, 'account_holder' | 'account_number' | 'ifsc' | 'bank_name' | 'branch' | 'upi_id'>) => {
+      const { error } = await supabase.from('labour_bank_accounts').upsert(
+        { ...row, labour_id: labourId, org_id: ws.orgId, user_id: ws.org?.owner_id ?? ws.userId, updated_at: new Date().toISOString() },
+        { onConflict: 'labour_id' },
+      );
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bank', labourId] }),
+  });
+}
+
+export function useRemoveBankDetails(labourId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('labour_bank_accounts').delete().eq('labour_id', labourId);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bank', labourId] }),
+  });
+}
+
 /** Add or edit a painter. Online-only: wages feed payroll (guide §9). */
 export function useSaveLabour() {
   const ws = useWorkspace();

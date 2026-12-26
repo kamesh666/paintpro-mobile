@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { format, parseISO } from 'date-fns';
@@ -14,6 +14,7 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Banner, NavBar, Screen } from '@/components/Chrome';
 import { Avatar, Card, Chip, EmptyState, FigureGrid, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
+import { hasBankDetails } from '@/features/painters/bank';
 import { isActivePainter, maskAccount, painterLedger, phoneLinks, shiftsInMonth } from '@/features/painters/logic';
 import { ScreenSkeleton, Skeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
@@ -28,6 +29,7 @@ export default function PainterDetailScreen() {
   const data = useTodayData();
   const bank = useBankDetails(id, can('bank.view'));
   const setState = useSetLabourState();
+  const [showAccount, setShowAccount] = useState(false);
   const today = format(new Date(), 'yyyy-MM-dd');
 
   const labour = data.data?.labours.find((l) => l.id === id);
@@ -49,6 +51,12 @@ export default function PainterDetailScreen() {
   const advancesOut = (data.data?.advances ?? []).filter((a) => a.labour_id === id && !a.is_settled).reduce((s, a) => s + Number(a.amount), 0);
   const monthShifts = shiftsInMonth(data.data?.attendance ?? [], id, today);
   const active = isActivePainter(labour);
+
+  const b = hasBankDetails(bank.data) ? bank.data : null;
+  const bankRows: [string, string][] = !b ? [] : ([
+    ['Name', b.account_number ? b.account_holder : null], ['IFSC', b.ifsc], ['Bank', [b.bank_name, b.branch].filter(Boolean).join(', ')], ['UPI', b.upi_id],
+  ] as [string, string | null][]).filter((r): r is [string, string] => !!r[1]);
+  const editBank = () => router.push({ pathname: '/more/painters/bank', params: { id } });
 
   const open = (url: string) => Linking.openURL(url).catch(() => toast.error("Couldn't open", 'No app on this phone can open that link.'));
 
@@ -120,15 +128,32 @@ export default function PainterDetailScreen() {
           <SectionTitle title="Bank details · only you can see" />
           <Card padded style={{ paddingVertical: 4 }}>
             {bank.isPending ? <View style={{ paddingVertical: 10, gap: 8 }}><Skeleton width="60%" /><Skeleton width="40%" height={11} /></View>
-              : !bank.data ? <AppText variant="caption" style={{ paddingVertical: 8 }}>No bank details yet. Add them in the web app.</AppText>
-              : [['Account', `${bank.data.bank_name ? bank.data.bank_name + ' ' : ''}${maskAccount(bank.data.account_number)}`],
-                 ['IFSC', bank.data.ifsc || '—'], ['UPI', bank.data.upi_id || '—']].map(([k, v], i) => (
-                <View key={k} style={[styles.kv, i < 2 && { borderBottomWidth: 1, borderBottomColor: colors.rowLine }]}>
-                  <AppText tone="ink2" style={{ fontSize: 14 }}>{k}</AppText>
-                  <AppText numeric style={{ fontSize: 14 }}>{v}</AppText>
-                </View>
-              ))}
+              : bank.isError && !bank.data ? <AppText variant="caption" style={{ paddingVertical: 8 }}>Couldn’t load. Bank details need internet.</AppText>
+              : !b ? <AppText variant="caption" style={{ paddingVertical: 8 }}>No bank details yet.</AppText>
+              : <>
+                  {b.account_number ? (
+                    <View style={[styles.kv, { alignItems: 'center' }, bankRows.length > 0 && { borderBottomWidth: 1, borderBottomColor: colors.rowLine }]}>
+                      <AppText tone="ink2" style={{ fontSize: 14 }}>Account</AppText>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+                        <AppText numeric selectable={showAccount} style={{ fontSize: 14, flexShrink: 1 }}>{showAccount ? b.account_number : maskAccount(b.account_number)}</AppText>
+                        <Pressable accessibilityRole="button" accessibilityLabel={showAccount ? 'Hide account number' : 'Show account number'}
+                          onPress={() => setShowAccount((v) => !v)} hitSlop={4} style={styles.eye}>
+                          <Icon name={showAccount ? 'eyeOff' : 'eye'} size={18} color={colors.ink2} />
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
+                  {bankRows.map(([k, v], i) => (
+                    <View key={k} style={[styles.kv, i < bankRows.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.rowLine }]}>
+                      <AppText tone="ink2" style={{ fontSize: 14 }}>{k}</AppText>
+                      <AppText numeric selectable style={{ fontSize: 14, flexShrink: 1, textAlign: 'right' }}>{v}</AppText>
+                    </View>
+                  ))}
+                </>}
           </Card>
+          {bank.isError && !bank.data
+            ? <Button title="Try again" variant="secondary" compact style={styles.bankBtn} onPress={() => { bank.refetch(); }} />
+            : <Button title={b ? 'Edit bank details' : 'Add bank details'} variant="secondary" compact style={styles.bankBtn} disabled={bank.isPending} onPress={editBank} />}
         </View>
       ) : null}
 
@@ -152,5 +177,7 @@ export default function PainterDetailScreen() {
 
 const styles = StyleSheet.create({
   ib: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  kv: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
+  kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 8 },
+  eye: { width: 40, height: 28, alignItems: 'flex-end', justifyContent: 'center' },
+  bankBtn: { marginHorizontal: 16, minHeight: 44 },
 });

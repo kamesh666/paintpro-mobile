@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { defaultShouldDehydrateQuery, QueryClient, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import Storage from '@/data/kvStore';
 
@@ -20,6 +20,9 @@ export const queryPersister = createAsyncStoragePersister({
   key: 'paintpro.query-cache',
   throttleTime: 2_000,
 });
+
+/** Workers' bank details stay in memory only: account numbers are never written to the phone's storage. */
+export const keepOnPhone = (query: Query) => query.queryKey[0] !== 'bank' && defaultShouldDehydrateQuery(query);
 
 /** Query keys are always scoped by org. */
 export const qk = {
