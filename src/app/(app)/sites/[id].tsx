@@ -72,7 +72,7 @@ export default function SiteDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <ScreenHeader back="Projects" title={site.site_name} right={can('sites.manage') ? (
+      <ScreenHeader back="Projects" onBack={() => router.dismissTo('/sites')} title={site.site_name} right={can('sites.manage') ? (
         <PillAction label="Edit" icon="edit" accessibilityLabel={`Edit ${site.site_name} details`}
           onPress={() => router.push({ pathname: '/sites/edit', params: { id: site.id } })} />
       ) : undefined} />
