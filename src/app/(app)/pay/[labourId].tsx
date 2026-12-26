@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { addDays, format, parseISO } from 'date-fns';
 import { useRole } from '@/auth/AuthProvider';
 import { useBusiness } from '@/features/business/useBusiness';
-import { useBankDetails, useSaveUpiId } from '@/data/repositories/peopleRepos';
+import { useBankDetails, useMoveAdvance, useSaveUpiId } from '@/data/repositories/peopleRepos';
 import { newPaymentId, shareHtmlAsPdf, useDisburse } from '@/data/repositories/payRepos';
 import { useSites } from '@/data/repositories/sitesRepo';
 import { useSync } from '@/data/SyncProvider';
@@ -13,15 +13,20 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { font, radius } from '@/theme/tokens';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
 import { formatWeekLabel } from '@shared/utils/dateUtils';
+import { advanceDay, advanceWeek, advanceWeekChoices } from '@shared/lib/calculators/payroll-calculator';
+import type { Attendance, SalaryAdvance, WeeklyPayment } from '@shared/types';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
 import { OptionRow } from '@/components/Controls';
+import { WeekPicker } from '@/components/WeekPicker';
 import { Banner, NavBar, Screen } from '@/components/Chrome';
 import { Card, Chip, EmptyState, ListGroup, SectionTitle } from '@/components/Surfaces';
 import { payStatus } from '@/features/pay/logic';
+import { weekName } from '@/features/pay/takeBack';
+import { toWeb } from '@/features/today/summary';
 import { isUpiId, mobileDigits, payNote, phoneUpiGuesses, upiPayUrl, type UpiApp } from '@/features/pay/upi';
 import { salarySlipHtml } from '@/features/pay/slip';
 import { usePayWeek } from '@/features/pay/usePayWeek';
@@ -55,6 +60,8 @@ export default function WorkerStatementScreen() {
   const [upiRef, setUpiRef] = useState('');
   const [opened, setOpened] = useState(false);
   const saveUpi = useSaveUpiId(labourId);
+  const move = useMoveAdvance();
+  const [moving, setMoving] = useState<{ advance: SalaryAdvance; weeks: string[]; to: string } | null>(null);
 
   const siteName = useMemo(() => new Map((sites.data ?? []).map((s) => [s.id, s.site_name])), [sites.data]);
   const s = pw.overview?.statements.find((x) => x.labour.id === labourId);
@@ -66,8 +73,29 @@ export default function WorkerStatementScreen() {
   const due = Math.max(0, s.totalPayableAmount - s.amountPaid);
   const days = weekDays(week, s.weekAttendance, format(new Date(), 'yyyy-MM-dd'), s.labour.joined_date);
   const leaves = leaveDays(days);
-  const weekAdv = s.unsettledAdvances.filter((a) => a.date >= week);
-  const olderAdv = s.unsettledAdvances.filter((a) => a.date < week);
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const weekAdv = s.unsettledAdvances.filter((a) => advanceDay(a) >= week);
+  const olderAdv = s.unsettledAdvances.filter((a) => advanceDay(a) < week);
+  const advRows = [
+    ...weekAdv.map((a) => ({ a, note: a.date < week ? 'Moved here from an earlier week' : 'Taken back this week' })),
+    ...s.laterAdvances.map((a) => ({ a, note: `Comes off later: ${weekName(advanceWeek(a), today)}` })),
+    ...olderAdv.map((a) => ({ a, note: 'Already counted in earlier weeks' })),
+  ];
+
+  const openMove = (a: SalaryAdvance) => {
+    const d = pw.data;
+    const weeks = d ? advanceWeekChoices(a, s.labour, toWeb<Attendance>(d.attendance), toWeb<SalaryAdvance>(d.advances), toWeb<WeeklyPayment>(d.payments ?? []), today) : [];
+    if (weeks.length < 2) return toast.error('This advance can’t be moved', 'A later week is already paid, so its pay is final.');
+    setMoving({ advance: a, weeks, to: advanceWeek(a) });
+  };
+  const saveMove = () => {
+    if (!moving || move.isPending) return;
+    const { advance, to } = moving;
+    move.mutate({ id: advance.id, week: to }, {
+      onSuccess: () => { setMoving(null); toast.ok(`${formatINR(Number(advance.amount))} comes off: ${weekName(to, today)}`); },
+      onError: (e) => toast.error('Couldn’t move the advance', (e as Error).message),
+    });
+  };
   const payNow = Number(amount.replace(/[,₹\s]/g, ''));
   const leftAfter = Math.max(0, due - (Number.isFinite(payNow) ? payNow : 0));
 
@@ -164,21 +192,23 @@ export default function WorkerStatementScreen() {
           )}
         </View>
 
-        {s.unsettledAdvances.length ? (
+        {advRows.length ? (
           <View style={{ gap: 8 }}>
             <SectionTitle title="Advances" />
             <ListGroup>
-              {[...weekAdv.map((a) => ({ a, note: 'Taken back this week' })), ...olderAdv.map((a) => ({ a, note: 'Already counted in earlier weeks' }))].map(({ a, note }) => (
-                <View key={a.id} style={styles.dayRow}>
+              {advRows.map(({ a, note }) => (
+                <Pressable key={a.id} style={styles.dayRow} disabled={!can('payroll.disburse')} onPress={() => openMove(a)}
+                  accessibilityRole="button" accessibilityLabel={`${formatINR(Number(a.amount))} given ${format(parseISO(a.date), 'd MMM')}. ${note}`} accessibilityHint="Choose the week it is taken back">
                   <View style={{ flex: 1 }}>
                     <AppText variant="bodyMedium" style={{ fontSize: 14 }}>{format(parseISO(a.date), 'd MMM')} · {a.payment_mode}{a.reason ? ` · ${a.reason}` : ''}</AppText>
                     <AppText variant="caption">{note}</AppText>
                   </View>
                   <AppText numeric style={{ fontFamily: font.semibold }}>{formatINR(Number(a.amount))}</AppText>
-                </View>
+                  {can('payroll.disburse') ? <Icon name="chevronRight" size={16} color={colors.ink3} /> : null}
+                </Pressable>
               ))}
             </ListGroup>
-            <AppText variant="caption" style={{ paddingHorizontal: 16 }}>Each advance comes off the week it was given, same as the web. Paying marks them settled.</AppText>
+            <AppText variant="caption" style={{ paddingHorizontal: 16 }}>An advance comes off the week it was given, unless you choose a later one.{can('payroll.disburse') ? ' Tap one to change its week.' : ''}</AppText>
           </View>
         ) : null}
 
@@ -191,6 +221,7 @@ export default function WorkerStatementScreen() {
             <View style={styles.tot}><AppText variant="title3">To pay</AppText><AppText variant="figure" numeric>{formatINR(s.totalPayableAmount)}</AppText></View>
             {s.amountPaid > 0 ? kv(`Paid${s.paidDate ? ` · ${format(parseISO(s.paidDate), 'd MMM')}` : ''}${s.paymentMode ? ` · ${s.paymentMode}` : ''}`, formatINR(s.amountPaid), 'ok') : null}
             {s.amountPaid > 0 && due > 0 ? kv('Still to pay', formatINR(due)) : null}
+            {s.laterAdvances.length ? kv('Advance to take back later', formatINR(s.laterAdvances.reduce((t, a) => t + Number(a.amount), 0))) : null}
             {s.advanceCarriedForward ? kv('Advance still to recover', formatINR(s.advanceCarriedForward)) : null}
           </View>
         </Card>
@@ -200,6 +231,17 @@ export default function WorkerStatementScreen() {
         <Button title="Salary slip" variant="secondary" style={{ flex: 1 }} onPress={slip} />
         <Button title={due > 0 ? `Pay ${formatINR(due)}` : 'Fully paid'} style={{ flex: 1.4 }} disabled={due <= 0 || !can('payroll.disburse')} onPress={openPay} />
       </View>
+
+      <Sheet visible={!!moving} onClose={() => !move.isPending && setMoving(null)} title="Take back from which week?">
+        {moving ? (
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
+            <AppText variant="caption">{formatINR(Number(moving.advance.amount))} given to {s.labour.name} on {format(parseISO(moving.advance.date), 'd MMM')}. That date doesn’t change.</AppText>
+            <WeekPicker label="Week to take it back" weeks={moving.weeks} value={moving.to} today={today} onChange={(to) => setMoving({ ...moving, to })} />
+            {!online ? <Banner>Needs internet.</Banner> : null}
+            <Button title="Save" onPress={saveMove} loading={move.isPending} disabled={!online || moving.to === advanceWeek(moving.advance)} full />
+          </ScrollView>
+        ) : null}
+      </Sheet>
 
       <Sheet visible={!!paying} onClose={() => !disburse.isPending && setPaying(null)}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>

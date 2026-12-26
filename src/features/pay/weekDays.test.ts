@@ -25,7 +25,7 @@ describe('salary slip days', () => {
       labour: { id: 'l', name: 'Rukul', role: 'Painter', daily_wage: 750, joined_date: '2026-01-01' },
       weekStartDate: '2026-12-14', weekEndDate: '2026-12-20',
       weekAttendance: [{ ...a('2026-12-15', 1.5), is_casual_work: false, wage_for_day: 1125 }],
-      totalShiftsWorked: 1.5, totalDaysWorked: 1, totalPayableAmount: 1125, amountPaid: 0, unsettledAdvances: [],
+      totalShiftsWorked: 1.5, totalDaysWorked: 1, totalPayableAmount: 1125, amountPaid: 0, unsettledAdvances: [], laterAdvances: [],
     } as unknown as WorkerWeeklyStatement;
     const html = salarySlipHtml(s, { business: 'Sri Maha', siteName: () => 'Sridhar', weekLabel: '14 – 20 Dec', today: '2026-12-17' });
     expect(html).toContain('Leave');
