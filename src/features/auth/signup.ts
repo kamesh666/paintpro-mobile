@@ -48,6 +48,23 @@ export function check<T extends z.ZodTypeAny>(schema: T, v: unknown): { ok: true
   return { ok: false, errors };
 }
 
+/** The phone asks for the same details over four short screens. */
+export type SetupStep = 1 | 2 | 3 | 4;
+export type SetupErrors = Errors<Step1 & Step2>;
+const STEP_FIELDS: Record<SetupStep, (keyof (Step1 & Step2))[]> = {
+  1: ['fullName', 'phone'], 2: ['email', 'password', 'confirm'], 3: ['orgType', 'businessName', 'tradeCode'], 4: ['city', 'gstin', 'license', 'yard', 'currency'],
+};
+
+/** What's wrong on this screen only; later screens haven't been filled in yet. */
+export function stepErrors(step: SetupStep, a: Step1, b: Step2): SetupErrors {
+  const r = step <= 2 ? check(step1Schema, a) : check(step2Schema, b);
+  if (r.ok) return {};
+  return Object.fromEntries(Object.entries(r.errors).filter(([k]) => (STEP_FIELDS[step] as string[]).includes(k)));
+}
+
+export const firstBadStep = (a: Step1, b: Step2): SetupStep | null =>
+  ([1, 2, 3, 4] as const).find((s) => Object.keys(stepErrors(s, a, b)).length > 0) ?? null;
+
 /** What the account is created with (profile, organization and its trade), the same fields the web saves. */
 export type BusinessSetupFull = {
   fullName: string; businessName: string; phone: string;

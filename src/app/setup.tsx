@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
-import { Banner } from '@/components/Chrome';
+import { SetupFrame } from '@/components/SetupFrame';
+import { radius } from '@/theme/tokens';
 
 /**
  * Signed in but no organization and no team invite: either a contractor who
@@ -15,7 +15,6 @@ import { Banner } from '@/components/Chrome';
 export default function SetupScreen() {
   const { session, createBusiness, signOut, refresh } = useAuth();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const meta = (session?.user.user_metadata ?? {}) as {
     full_name?: string; business_name?: string; phone_number?: string; org_type?: 'contractor' | 'builder'; trade_code?: string | null;
     trade_specialization?: string; primary_operating_hub?: string; gstin?: string; contractor_license?: string; depot_address?: string; currency?: string;
@@ -40,24 +39,24 @@ export default function SetupScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.surface }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[styles.body, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled">
-        <View style={{ gap: 8 }}>
-          <AppText variant="largeTitle" accessibilityRole="header">Set up your business</AppText>
-          <AppText tone="ink2">Signed in as {session?.user.email}. Add your business to start using PaintPro.</AppText>
-        </View>
-        <Banner>
-          Supervisor? You don't need a business. Ask your contractor to invite {session?.user.email} from Settings → Team, then tap “Check again”.
-        </Banner>
-        <Field label="Your name" value={fullName} onChangeText={setFullName} />
-        <Field label="Business name" value={businessName} onChangeText={setBusinessName} />
-        <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" error={error} />
-        <Button title="Create business" onPress={submit} loading={busy} full />
-        <Button title="Check again" variant="secondary" onPress={refresh} full />
-        <Button title="Sign out" variant="ghost" onPress={signOut} full />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <SetupFrame title="Set up your business" subtitle={`Signed in as ${session?.user.email ?? ''}. Check these details to start using PaintPro.`}
+      action="Sign out" onAction={signOut}
+      footer={(
+        <>
+          {error ? <AppText variant="caption" tone="bad" accessibilityRole="alert" style={{ paddingBottom: 6 }}>{error}</AppText> : null}
+          <Button title="Create my business" onPress={submit} loading={busy} full />
+        </>
+      )}>
+      <Field label="Your name" icon="user" value={fullName} onChangeText={setFullName} autoCapitalize="words" autoComplete="name" />
+      <Field label="Business name" icon="sites" value={businessName} onChangeText={setBusinessName} autoCapitalize="words" />
+      <Field label="Phone / WhatsApp number (optional)" icon="phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
+      <View style={[styles.card, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
+        <AppText variant="title3">Are you a supervisor?</AppText>
+        <AppText variant="caption">You don’t need a business. Ask your contractor to invite {session?.user.email} from Settings → Team, then check again.</AppText>
+        <Button title="Check for my invite" variant="secondary" onPress={refresh} full />
+      </View>
+    </SetupFrame>
   );
 }
 
-const styles = StyleSheet.create({ body: { paddingHorizontal: 24, gap: 16 } });
+const styles = StyleSheet.create({ card: { borderRadius: radius.card, padding: 16, gap: 10 } });
