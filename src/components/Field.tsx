@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { font } from '@/theme/tokens';
@@ -11,6 +11,8 @@ type Props = TextInputProps & {
   icon?: IconName;
   /** A password box with a show/hide eye. */
   password?: boolean;
+  /** To move the cursor here from the field before. */
+  ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
 export function Field({ label, error, hint, style, icon, password, ...rest }: Props) {

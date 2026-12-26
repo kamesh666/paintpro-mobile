@@ -254,9 +254,25 @@ async function invokeTeam(body: Record<string, unknown>) {
       const payload = ctx && typeof ctx.json === 'function' ? await ctx.json() : null;
       if (payload?.error) message = payload.error;
     } catch { /* keep the generic message */ }
+    if (/failed to send a request/i.test(message)) message = 'Check your internet, then try again.';
     throw new Error(message);
   }
   return data;
+}
+
+/** The business's supervisors, oldest first. */
+export function useTeam(enabled: boolean) {
+  const ws = useWorkspace();
+  return useQuery({
+    queryKey: qk.team(ws.orgId),
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('organization_members').select('*').eq('org_id', ws.orgId).order('created_at');
+      if (error) throw error;
+      return data;
+    },
+    select: (rows) => rows.filter((m) => m.role === 'Supervisor'),
+  });
 }
 
 export function useTeamAction() {
@@ -264,6 +280,10 @@ export function useTeamAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: invokeTeam,
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.team(ws.orgId) }),
+    // Fail straight away when offline: a paused change would be saved on the phone, password included.
+    networkMode: 'always',
+    gcTime: 0,
+    // Not awaited, so the screen hears back even if the reload removes the person it is showing.
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: qk.team(ws.orgId) }); },
   });
 }

@@ -12,7 +12,7 @@ import type { BusinessSetupFull } from '@/features/auth/signup';
 /** needsMfa: signed in, waiting for the authenticator code. setPassword: signed in with an emailed reset code. */
 type Status = 'loading' | 'signedOut' | 'needsMfa' | 'needsSetup' | 'setPassword' | 'ready';
 
-type Result = { ok: true } | { ok: false; error: string };
+type Result = { ok: true } | { ok: false; error: string; /** For the screens that act on it. */ reason?: 'confirm-email' | 'email-used' };
 
 export type BusinessSetup = BusinessSetupFull;
 
@@ -208,10 +208,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       if (error) return fail(error);
       if (data.user && data.user.identities?.length === 0) {
-        return fail('An account with this email already exists. Sign in instead.');
+        return { ok: false, reason: 'email-used', error: 'An account with this email already exists. Sign in instead.' };
       }
       if (!data.session) {
-        return fail('Account created. Confirm your email with the link we sent, then sign in to finish setting up.');
+        return { ok: false, reason: 'confirm-email', error: 'Account created. Confirm your email with the link we sent, then sign in to finish setting up.' };
       }
       return createBusiness(setup);
     },

@@ -1,4 +1,4 @@
-import { check, step1Schema, step2Schema, toSetup } from './signup';
+import { check, firstBadStep, step1Schema, step2Schema, stepErrors, toSetup } from './signup';
 
 const s1 = { fullName: 'Kamesh Anandhan', phone: '+91 98400 12345', email: 'k@example.com', password: 'secret1', confirm: 'secret1' };
 const s2 = { orgType: 'contractor' as const, businessName: 'Sri Maha Painting Service', tradeCode: 'painting', city: 'Chennai, Tamil Nadu', gstin: '', license: '', yard: '', currency: '₹' };
@@ -19,6 +19,18 @@ describe('sign-up steps', () => {
     expect(r.ok ? null : Object.keys(r.errors)).toEqual(['businessName', 'gstin']);
     const g = check(step2Schema, { ...s2, gstin: '33aaaaa0000a1z5' });
     expect(g.ok && g.data.gstin).toBe('33AAAAA0000A1Z5');
+  });
+  it('each phone screen only reports its own fields', () => {
+    const blank = { fullName: '', phone: '', email: '', password: '', confirm: '' };
+    const none = { ...s2, businessName: '', gstin: 'x' };
+    expect(Object.keys(stepErrors(1, blank, none))).toEqual(['fullName']);
+    expect(Object.keys(stepErrors(2, blank, none))).toEqual(['email', 'password']);
+    expect(stepErrors(2, { ...s1, confirm: 'other' }, none)).toEqual({ confirm: 'Passwords don’t match' });
+    expect(Object.keys(stepErrors(3, blank, none))).toEqual(['businessName']);
+    expect(Object.keys(stepErrors(4, blank, none))).toEqual(['gstin']);
+    expect(stepErrors(4, s1, s2)).toEqual({});
+    expect(firstBadStep(s1, none)).toBe(3);
+    expect(firstBadStep(s1, s2)).toBeNull();
   });
   it('builds what the account is created with', () => {
     const a = check(step1Schema, s1); const b = check(step2Schema, s2);
