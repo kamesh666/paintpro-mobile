@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import Constants from 'expo-constants';
-import { useQuery } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth, useWorkspace } from '@/auth/AuthProvider';
 import { initials } from '@/auth/workspace';
 import { useSync } from '@/data/SyncProvider';
 import { useBusiness } from '@/features/business/useBusiness';
 import { missingDetails } from '@/features/business/business';
-import { supabase } from '@/data/supabase';
-import { qk } from '@/data/queryClient';
 import type { OutboxItem } from '@/data/outbox/types';
 import { useTheme, type ThemePreference } from '@/theme/ThemeProvider';
 import { router } from 'expo-router';
@@ -18,8 +15,8 @@ import { Button } from '@/components/Button';
 import { Avatar, Card, Chip, ListGroup, ListRow, SectionTitle } from '@/components/Surfaces';
 import { useTotpFactor } from '@/features/auth/mfa';
 import { NavBar, Screen, Segmented } from '@/components/Chrome';
-import { InviteSheet, MemberSheet } from '@/features/team/TeamSheets';
-import type { MemberRow } from '@/auth/workspace';
+import { useTeam } from '@/data/repositories/phase3Repos';
+import { memberState } from '@/features/team/logic';
 
 const entityLabel: Record<string, string> = {
   attendance: 'Attendance', advances: 'Advance', crew_assignments: 'Crew plan', site_expenses: 'Expense',
@@ -33,23 +30,13 @@ export default function SettingsScreen() {
   const sync = useSync();
   const { colors, preference, setPreference } = useTheme();
   const [failedItems, setFailedItems] = useState<OutboxItem[]>([]);
-  const [inviting, setInviting] = useState(false);
-  const [member, setMember] = useState<MemberRow | null>(null);
 
   const loadFailed = useCallback(async () => setFailedItems(await sync.listFailed()), [sync]);
   useEffect(() => { loadFailed(); }, [loadFailed, sync.failed]);
 
   const biz = useBusiness();
   const missing = missingDetails(biz);
-  const team = useQuery({
-    queryKey: qk.team(ws.orgId),
-    enabled: can('team.manage'),
-    queryFn: async () => {
-      const { data, error } = await supabase.from('organization_members').select('*').eq('org_id', ws.orgId).order('created_at');
-      if (error) throw error;
-      return data;
-    },
-  });
+  const team = useTeam(can('team.manage'));
 
   const confirmSignOut = () => {
     const waiting = sync.pending + sync.failed;
@@ -132,14 +119,14 @@ export default function SettingsScreen() {
 
       {can('team.manage') ? (
         <View style={{ gap: 8 }}>
-          <SectionTitle title="Team" />
+          <SectionTitle title="Supervisors" />
           <ListGroup>
             {(team.data ?? []).map((m) => (
-              <ListRow key={m.id} left={<Avatar label={initials(m.name)} />} title={m.name} onPress={() => setMember(m)}
-                subtitle={`${m.role} · ${m.assigned_site_ids?.length ? `${m.assigned_site_ids.length} sites` : 'All sites'}`}
-                right={<Chip label={m.is_active ? 'Active' : 'Off'} tone={m.is_active ? 'ok' : 'mute'} />} />
+              <ListRow key={m.id} left={<Avatar label={initials(m.name)} />} title={m.name} onPress={() => router.push(`/more/supervisors/${m.id}`)} chevron
+                subtitle={`${m.email}\n${m.assigned_site_ids?.length ? `${m.assigned_site_ids.length} ${m.assigned_site_ids.length === 1 ? 'site' : 'sites'}` : 'All sites'}`}
+                right={<Chip label={memberState(m).label} tone={memberState(m).tone} />} />
             ))}
-            <ListRow title={team.isPending ? 'Loading team…' : 'Invite a supervisor'} titleTone="acc" onPress={() => setInviting(true)}
+            <ListRow title={team.isPending ? 'Loading team…' : 'Add a supervisor'} titleTone="acc" onPress={() => router.push('/more/supervisors/add')}
               left={<Avatar label="+" />} />
           </ListGroup>
         </View>
@@ -159,8 +146,6 @@ export default function SettingsScreen() {
       <View style={{ paddingHorizontal: 16 }}>
         <Button title="Sign out" variant="secondary" onPress={confirmSignOut} full />
       </View>
-      <InviteSheet visible={inviting} onClose={() => setInviting(false)} />
-      <MemberSheet member={member} onClose={() => setMember(null)} />
     </Screen>
   );
 }
