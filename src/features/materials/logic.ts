@@ -3,6 +3,7 @@ import { calculateAllSitesMaterialAlerts } from '@shared/utils/materialAlertUtil
 import { toWeb } from '@/features/today/summary';
 import { materialSummary, type ExpenseRow, type MaterialRow, type SiteRow } from '@/features/sites/logic';
 import type { AttendanceRow } from '@/features/attendance/register';
+import { hasShade } from '@/features/shades/materialShade';
 
 /** over: more than 10% over budget · slight: over by up to 10% · near: 85%+ used · ok · none: no budget set */
 export type MaterialLevel = 'over' | 'slight' | 'near' | 'ok' | 'none';
@@ -53,30 +54,40 @@ export const levelChip = (l: MaterialLevel, pct: number | null): { label: string
         : l === 'ok' ? { label: `${Math.round(pct ?? 0)}% used`, tone: 'ok' }
           : { label: 'No budget', tone: 'mute' };
 
+export type ItemShade = { brand: string; shade_name: string | null; color_code: string | null; qty: number };
+
 export type ItemTotal = {
   key: string; name: string; unit: string; category: string; brand: string;
   qty: number; cost: number; lastDate: string;
   /** Average paid per unit. */
   rate: number;
   sites: { siteId: string; qty: number; cost: number }[];
+  /** Every shade it was bought in, most first. */
+  shades: ItemShade[];
 };
 
 /** Materials across sites, added up by item and unit ("Wall putty 40 kg" in Bags), biggest spend first. */
 export function itemTotals(materials: MaterialRow[]): ItemTotal[] {
-  const m = new Map<string, ItemTotal & { bySite: Map<string, { qty: number; cost: number }> }>();
+  const m = new Map<string, ItemTotal & { bySite: Map<string, { qty: number; cost: number }>; byShade: Map<string, ItemShade> }>();
   for (const x of materials) {
     const name = x.item_name.trim().replace(/\s+/g, ' ');
     const key = `${name.toLowerCase()}|${x.unit.toLowerCase()}`;
     let t = m.get(key);
-    if (!t) { t = { key, name, unit: x.unit, category: x.category, brand: x.brand, qty: 0, cost: 0, lastDate: x.dispatch_date, rate: 0, sites: [], bySite: new Map() }; m.set(key, t); }
+    if (!t) { t = { key, name, unit: x.unit, category: x.category, brand: x.brand, qty: 0, cost: 0, lastDate: x.dispatch_date, rate: 0, sites: [], shades: [], bySite: new Map(), byShade: new Map() }; m.set(key, t); }
     const qty = Number(x.quantity || 0), cost = Number(x.total_cost || 0);
     t.qty += qty; t.cost += cost;
     if (x.dispatch_date > t.lastDate) t.lastDate = x.dispatch_date;
     const s = t.bySite.get(x.site_id) ?? { qty: 0, cost: 0 };
     s.qty += qty; s.cost += cost; t.bySite.set(x.site_id, s);
+    if (hasShade(x)) {
+      const k = `${x.brand}|${(x.color_code?.trim() || x.shade_name?.trim() || '').toLowerCase().replace(/\s+/g, '')}`;
+      const h = t.byShade.get(k) ?? { brand: x.brand, shade_name: x.shade_name, color_code: x.color_code, qty: 0 };
+      h.qty += qty; t.byShade.set(k, h);
+    }
   }
-  return [...m.values()].map(({ bySite, ...t }) => ({
+  return [...m.values()].map(({ bySite, byShade, ...t }) => ({
     ...t, qty: Math.round(t.qty * 100) / 100, rate: t.qty > 0 ? Math.round((t.cost / t.qty) * 100) / 100 : 0,
     sites: [...bySite.entries()].map(([siteId, v]) => ({ siteId, ...v })).sort((a, b) => b.cost - a.cost),
+    shades: [...byShade.values()].map((h) => ({ ...h, qty: Math.round(h.qty * 100) / 100 })).sort((a, b) => b.qty - a.qty),
   })).sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name));
 }

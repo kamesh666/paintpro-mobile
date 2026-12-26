@@ -18,6 +18,8 @@ import { Card, Chip, EmptyState, ListGroup, ListRow } from '@/components/Surface
 import { BILLING, MATERIAL_CATEGORIES, MATERIAL_UNITS, materialStatus, materialSummary, type MaterialRow, type SiteRow } from '../logic';
 import { ListSkeleton } from '@/components/Skeleton';
 import { useToast } from '@/components/Toast';
+import { hasShade, shadeText } from '@/features/shades/materialShade';
+import { ShadeSuggestions, ShadeTag } from '@/features/shades/ShadeTag';
 
 /** `startAdding`: open the Add material sheet straight away (from the project action bar). */
 export function MaterialsTab({ site, startAdding = false }: { site: SiteRow; startAdding?: boolean }) {
@@ -38,7 +40,7 @@ export function MaterialsTab({ site, startAdding = false }: { site: SiteRow; sta
   const rows = all.filter((m) => filter === 'all' ? true : filter === 'claim' ? materialStatus(m).label === 'To claim' : m.category === filter);
 
   const share = () => {
-    const lines = all.map((m) => `• ${m.item_name} — ${m.quantity} ${m.unit}${m.shade_name ? ` (${m.shade_name})` : ''} — ${formatINR(Number(m.total_cost))}`);
+    const lines = all.map((m) => `• ${m.item_name} — ${m.quantity} ${m.unit}${hasShade(m) ? ` (${shadeText(m)})` : ''} — ${formatINR(Number(m.total_cost))}`);
     Share.share({ message: `*${site.site_name}* materials\n${lines.join('\n')}\n\nTotal ${formatINR(sum.total)}` }).catch(() => {});
   };
 
@@ -75,7 +77,9 @@ export function MaterialsTab({ site, startAdding = false }: { site: SiteRow; sta
               const st = materialStatus(m);
               return (
                 <ListRow key={m.id} title={m.item_name}
-                  subtitle={`${m.quantity} ${m.unit}${m.shade_name ? ` · ${m.shade_name}` : ''} · ${m.vendor_store_name ? `${m.vendor_store_name} · ` : ''}${format(parseISO(m.dispatch_date), 'd MMM')}`}
+                  subtitle={`${m.quantity} ${m.unit} · ${m.vendor_store_name ? `${m.vendor_store_name} · ` : ''}${format(parseISO(m.dispatch_date), 'd MMM')}`}
+                  below={<ShadeTag shade={m} />}
+                  accessibilityLabel={`${m.item_name}${hasShade(m) ? `, shade ${shadeText(m)}` : ''}`}
                   onPress={() => setOpen(m)}
                   right={<View style={{ alignItems: 'flex-end', gap: 4 }}>
                     <AppText variant="title3" numeric>{formatINR(Number(m.total_cost))}</AppText>
@@ -97,6 +101,7 @@ export function MaterialsTab({ site, startAdding = false }: { site: SiteRow; sta
       <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.item_name}>
         {open ? (
           <View style={{ gap: 12 }}>
+            <ShadeTag shade={open} large />
             <AppText variant="caption" style={{ fontSize: 14 }}>
               {open.brand} · {open.category} · {open.quantity} {open.unit} × {formatINR(Number(open.unit_price))} = {formatINR(Number(open.total_cost))}
             </AppText>
@@ -126,12 +131,13 @@ function AddMaterialSheet({ site, visible, onClose }: { site: SiteRow; visible: 
   const [unit, setUnit] = useState<(typeof MATERIAL_UNITS)[number]>('Bag');
   const [price, setPrice] = useState('');
   const [shade, setShade] = useState('');
+  const [code, setCode] = useState('');
   const [vendor, setVendor] = useState('');
   const [billing, setBilling] = useState<(typeof BILLING_OPTIONS)[number]>('My cost');
   const [error, setError] = useState<string | null>(null);
   const total = Math.round((Number(qty) || 0) * (Number(price) || 0) * 100) / 100;
 
-  const reset = () => { setName(''); setQty(''); setPrice(''); setShade(''); setVendor(''); setError(null); };
+  const reset = () => { setName(''); setQty(''); setPrice(''); setShade(''); setCode(''); setVendor(''); setError(null); };
 
   const submit = () => {
     if (name.trim().length < 2) return setError('Enter the item name.');
@@ -139,7 +145,7 @@ function AddMaterialSheet({ site, visible, onClose }: { site: SiteRow; visible: 
     if (!(Number(price) >= 0) || price === '') return setError('Enter the price for one unit (0 if the client gave it).');
     add.mutate({
       site_id: site.id, item_name: name.trim(), category, brand: brand.trim() || 'Other', quantity: Number(qty), unit,
-      color_type: shade.trim() ? 'Tinted/Color' : 'White/Base', shade_name: shade.trim() || null, color_code: null, formula_base: null,
+      color_type: shade.trim() || code.trim() ? 'Tinted/Color' : 'White/Base', shade_name: shade.trim() || null, color_code: code.trim() || null, formula_base: null,
       unit_price: Number(price), total_cost: total, billing_status: billingValue[billing], dispatch_date: format(new Date(), 'yyyy-MM-dd'),
       vendor_store_name: vendor.trim() || null, invoice_bill_number: null, application_area: null, notes: null,
     }, {
@@ -160,7 +166,11 @@ function AddMaterialSheet({ site, visible, onClose }: { site: SiteRow; visible: 
         </View>
         <OptionRow label="Unit" options={MATERIAL_UNITS} value={unit} onChange={setUnit} />
         <OptionRow label="Who pays" options={BILLING_OPTIONS} value={billing} onChange={setBilling} />
-        <Field label="Shade (if tinted)" value={shade} onChangeText={setShade} placeholder="Optional" />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Field label="Shade name" value={shade} onChangeText={setShade} autoCorrect={false} placeholder="If tinted" /></View>
+          <View style={{ flex: 1 }}><Field label="Shade code" value={code} onChangeText={setCode} autoCorrect={false} autoCapitalize="characters" placeholder="e.g. GG 7113" /></View>
+        </View>
+        <ShadeSuggestions shade={{ brand, shade_name: shade, color_code: code }} onPick={(c) => { setShade(c.name); setCode(c.code); setBrand(c.brand); }} />
         <Field label="Shop" value={vendor} onChangeText={setVendor} placeholder="Optional" />
         {error ? <AppText variant="caption" tone="bad">{error}</AppText> : null}
         <Button title={`Save · ${formatINR(total)}`} onPress={submit} loading={add.isPending} full />

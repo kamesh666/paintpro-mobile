@@ -39,4 +39,12 @@ describe('cross-site materials', () => {
     expect(t.map((x) => [x.name, x.unit, x.qty, x.cost])).toEqual([['Wall putty', 'Bag', 5, 1300], ['Primer', 'L', 10, 1200], ['Wall putty', 'Kg', 1, 100]]);
     expect(t[0]).toMatchObject({ rate: 260, lastDate: '2026-12-09', sites: [{ siteId: 'b', qty: 3, cost: 800 }, { siteId: 'a', qty: 2, cost: 500 }] });
   });
+
+  it('lists the shades an item was bought in', () => {
+    const [t] = itemTotals([
+      mat('a', 500, { quantity: 2, shade_name: 'Patch of gourds', color_code: 'GG 7113' }), mat('b', 500, { quantity: 3, shade_name: 'patch of gourds', color_code: 'gg7113' }),
+      mat('a', 500, { quantity: 1, shade_name: 'Ivory' }), mat('a', 500),
+    ]);
+    expect(t.shades).toEqual([{ brand: 'Birla', shade_name: 'Patch of gourds', color_code: 'GG 7113', qty: 5 }, { brand: 'Birla', shade_name: 'Ivory', color_code: null, qty: 1 }]);
+  });
 });
