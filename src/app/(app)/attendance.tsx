@@ -16,11 +16,13 @@ import { Field } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/Sheet';
 import { Banner, ScreenHeader, SyncBadge } from '@/components/Chrome';
-import { Card, EmptyState } from '@/components/Surfaces';
+import { Card, Chip, EmptyState } from '@/components/Surfaces';
 import { formatINR } from '@shared/lib/algorithms/site-budget-calculator';
-import { DayStrip, MIN_ROW, ShiftChips } from '@/features/attendance/components';
+import { useAbsences } from '@/features/attendance/absences';
+import { DayStrip, ShiftChips } from '@/features/attendance/components';
 import {
-  activePainters, buildDrafts, calcWage, copyInto, isDirty, setCustomWage, setDefaultPlace, setNotes, setShift, setSite, setStage, summary,
+  absentIdsOf, activePainters, buildDrafts, calcWage, clearMark, copyInto, isDirty, isUnmarked, markRest, setCustomWage, setDefaultPlace, setNotes,
+  setShift, setSite, setStage, summary, undoMarkRest,
   type Drafts, type LabourRow, type Shift, type Target,
 } from '@/features/attendance/register';
 import { ListSkeleton } from '@/components/Skeleton';
@@ -49,6 +51,7 @@ export default function AttendanceScreen() {
   const yesterday = useAttendanceDay(iso(subDays(day, 1)));
   const save = useSaveAttendanceDay(date);
   const recordCheckin = useRecordCheckin();
+  const { absentIds, saveAbsences } = useAbsences(date);
 
   const ledger = useSiteLedger();
   const ongoing = useMemo(() => (sites.data ?? []).filter((s) => s.status === 'Ongoing'), [sites.data]);
@@ -82,8 +85,8 @@ export default function AttendanceScreen() {
   useEffect(() => {
     if (!labours.data || !saved.data || !target) return;
     if (editing.current) return;
-    setDrafts(buildDrafts(labours.data, saved.data, target));
-  }, [labours.data, saved.data, target, date]);
+    setDrafts(buildDrafts(labours.data, saved.data, target, absentIds));
+  }, [labours.data, saved.data, target, date, absentIds]);
 
   const dirty = isDirty(drafts, date);
   const totals = summary(drafts);
@@ -93,6 +96,9 @@ export default function AttendanceScreen() {
   const [placeRow, setPlaceRow] = useState<LabourRow | null>(null);
   const [offlineSheet, setOfflineSheet] = useState<{ present: number; shifts: number; wages: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Set while the notice is about "mark the rest", so it can be undone.
+  const [undoRest, setUndoRest] = useState<{ before: Drafts; after: Drafts } | null>(null);
+  const say = (text: string | null, undo: { before: Drafts; after: Drafts } | null = null) => { setNotice(text); setUndoRest(undo); };
 
   const edit = useCallback((fn: (d: Drafts) => Drafts) => {
     editing.current = true;
@@ -103,7 +109,7 @@ export default function AttendanceScreen() {
     if (isAfter(startOfDay(d), startOfDay(new Date()))) return;
     const go = () => {
       editing.current = false;
-      setNotice(null);
+      say(null);
       setDay(startOfDay(d));
     };
     if (!dirty) return go();
@@ -115,24 +121,34 @@ export default function AttendanceScreen() {
 
   const onShift = useCallback((labour: LabourRow, s: Shift) => {
     Haptics.selectionAsync().catch(() => {});
-    edit((d) => setShift(d, labour, s));
+    // Tapping ✕ again takes it off, back to not marked.
+    edit((d) => (s === 0 && d[labour.id]?.absent ? clearMark(d, labour.id) : setShift(d, labour, s)));
   }, [edit]);
 
   const copy = (source: 'plan' | 'yesterday') => {
     const rows = source === 'plan' ? crew.data : yesterday.data;
-    if (!rows) return setNotice(source === 'plan' ? 'Crew plan not loaded yet.' : 'Yesterday not loaded yet.');
+    if (!rows) return say(source === 'plan' ? 'Crew plan not loaded yet.' : 'Yesterday not loaded yet.');
     const r = copyInto(drafts, painters, rows, new Set(ongoing.map((x) => x.id)));
     if (r.copied > 0) edit(() => r.drafts);
     const from = source === 'plan' ? 'the crew plan' : 'yesterday';
-    setNotice(r.copied > 0
+    say(r.copied > 0
       ? `Copied ${r.copied} ${r.copied === 1 ? 'painter' : 'painters'} from ${from}. Check, then save.`
       : `Nothing new to copy from ${from}.`);
+  };
+
+  const markEveryoneLeft = () => {
+    const r = markRest(drafts, painters, 1);
+    if (r.marked === 0) return;
+    Haptics.selectionAsync().catch(() => {});
+    edit(() => r.drafts);
+    say(`Marked ${r.marked} ${r.marked === 1 ? 'painter' : 'painters'} for 1 shift. Change anyone who differs, then save.`, { before: drafts, after: r.drafts });
   };
 
   const onSave = async () => {
     try {
       const r = await save.mutateAsync(drafts);
       editing.current = false;
+      saveAbsences(absentIdsOf(drafts));
       // Where it was marked from: in the background, so saving never waits on GPS.
       recordCheckin(date, r.ops.flatMap((o) => (o.op === 'upsert' ? [o.row] : []))).then((res) => {
         const away = res?.find((c) => c.status === 'away');
@@ -140,7 +156,7 @@ export default function AttendanceScreen() {
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       if (r.queuedWhileOffline) setOfflineSheet(totals);
-      else setNotice(r.ops.length ? `Saved ${format(day, 'EEEE')}.` : 'Nothing changed.');
+      else say(`Saved ${format(day, 'EEEE')}.${totals.unmarked ? ` ${totals.unmarked} not marked.` : ''}`);
     } catch (e) {
       toast.error("Couldn't save", e instanceof Error ? e.message : 'Try again.');
     }
@@ -155,16 +171,18 @@ export default function AttendanceScreen() {
     if (!d) return null;
     const sub = `${l.role} · ${formatINR(d.shift > 0 ? d.wage : l.daily_wage)}${d.customWage ? ' (edited)' : ''}${d.notes ? ' · note' : ''}`;
     const place = placeLabel(d.siteId, d.stageId);
+    const unmarked = isUnmarked(d);
     return (
       <View style={[styles.rowWrap, { backgroundColor: colors.surface, boxShadow: colors.shadow }]}>
         <View style={styles.row}>
           <Pressable style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }} onPress={() => setEditRow(l)}
-            accessibilityRole="button" accessibilityLabel={`${l.name}, ${sub}. Edit wage or note`}>
-            <AppText variant="bodyMedium" numberOfLines={1}>{l.name}</AppText>
+            accessibilityRole="button" accessibilityLabel={`${l.name}, ${unmarked ? 'not marked, ' : d.absent ? 'absent, ' : ''}${sub}. Edit wage or note`}>
+            <AppText variant="bodyMedium" numberOfLines={2}>{l.name}</AppText>
             <AppText variant="caption" numberOfLines={1}>{sub}</AppText>
           </Pressable>
-          <ShiftChips name={l.name} value={d.shift} onChange={(s) => onShift(l, s)} />
+          {unmarked ? <Chip label="Not marked" /> : d.absent ? <Chip label="Absent" tone="bad" /> : null}
         </View>
+        <ShiftChips name={l.name} value={unmarked ? null : d.shift} onChange={(s) => onShift(l, s)} />
         {d.shift > 0 ? (
           <Pressable onPress={() => setPlaceRow(l)} accessibilityRole="button" accessibilityLabel={`${l.name} works at ${place}. Change site or work stage`}
             style={[styles.place, { backgroundColor: colors.wash, borderColor: colors.line }]}>
@@ -219,7 +237,19 @@ export default function AttendanceScreen() {
         <Button title="Copy plan" variant="secondary" compact onPress={() => copy('plan')} style={{ minHeight: 40 }} />
         <Button title="Yesterday" variant="secondary" compact onPress={() => copy('yesterday')} style={{ minHeight: 40 }} />
       </View>
-      {notice ? <View style={{ paddingBottom: 8 }}><Banner>{notice}</Banner></View> : null}
+      {painters.length > 0 && totals.unmarked > 0 ? (
+        <Button title={totals.unmarked === painters.length ? `Mark all ${totals.unmarked} for 1 shift` : `Mark the ${totals.unmarked} left for 1 shift`} variant="secondary" compact
+          accessibilityHint={`They go to ${targetLabel}. Painters already marked don't change.`} onPress={markEveryoneLeft} style={styles.markRest} />
+      ) : null}
+      {notice ? (
+        <View style={{ paddingBottom: 8 }}>
+          <Banner>{notice}</Banner>
+          {undoRest ? (
+            <Button title="Undo" variant="ghost" compact accessibilityHint="Painters you changed since stay as they are"
+              onPress={() => { edit((d) => undoMarkRest(d, undoRest.before, undoRest.after)); say(null); }} style={styles.undo} />
+          ) : null}
+        </View>
+      ) : null}
 
       {loading && !labours.data ? (
         <ListSkeleton rows={7} label="Loading painters" />
@@ -234,18 +264,18 @@ export default function AttendanceScreen() {
           renderItem={renderRow}
           extraData={drafts}
           style={{ flex: 1 }}
-          contentContainerStyle={{ borderTopWidth: 1, borderTopColor: colors.line }}
+          contentContainerStyle={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 }}
           initialNumToRender={20}
         />
       )}
 
       <View style={[styles.foot, { backgroundColor: colors.surface, borderTopColor: colors.line }]}>
-        <View style={{ flex: 1 }} accessible accessibilityLabel={`${totals.present} present at ${totals.places} ${totals.places === 1 ? 'place' : 'places'}, ${totals.shifts} shifts, wages ${formatINR(totals.wages)}`}>
+        <View style={{ flex: 1 }} accessible accessibilityLabel={`${totals.present} present at ${totals.places} ${totals.places === 1 ? 'place' : 'places'}, ${totals.shifts} shifts, wages ${formatINR(totals.wages)}${totals.unmarked ? `, ${totals.unmarked} left to mark` : ''}`}>
           <AppText variant="title3"><AppText variant="title3" numeric>{totals.present}</AppText> present · <AppText variant="title3" numeric>{fmtShifts(totals.shifts)}</AppText> shifts</AppText>
           <AppText variant="caption">Wages <AppText variant="caption" numeric style={{ fontFamily: font.semibold, color: colors.ink }}>{formatINR(totals.wages)}</AppText>
-            {totals.places > 1 ? ` · ${totals.places} sites` : ''}</AppText>
+            {totals.places > 1 ? ` · ${totals.places} sites` : ''}{totals.unmarked ? ` · ${totals.unmarked} left to mark` : ''}</AppText>
         </View>
-        <Button title={dirty ? 'Save day' : 'Saved'} onPress={onSave} loading={save.isPending} disabled={!dirty} />
+        <Button title={dirty || totals.unmarked === painters.length ? 'Save day' : 'Saved'} onPress={onSave} loading={save.isPending} disabled={!dirty} />
       </View>
 
       <Sheet scroll visible={pickSite} onClose={() => setPickSite(false)} title="New marks go to">
@@ -258,7 +288,7 @@ export default function AttendanceScreen() {
                 onPress={() => {
                   setTarget(t);
                   if (editing.current) setDrafts((d) => setDefaultPlace(d, t));
-                  setPickSite(false); setNotice(null);
+                  setPickSite(false); say(null);
                 }}
                 style={[styles.option, on && { backgroundColor: colors.accWash }]}>
                 <View style={{ flex: 1 }}>
@@ -397,9 +427,11 @@ const styles = StyleSheet.create({
   weekBtn: { width: 32, height: 58, alignItems: 'center', justifyContent: 'center' },
   tools: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
   picker: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rowWrap: { marginHorizontal: 16, marginBottom: 10, paddingLeft: 18, paddingRight: 10, paddingVertical: 8, borderRadius: 30, gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_ROW - 16 },
-  place: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, marginBottom: 4 },
+  rowWrap: { marginHorizontal: 16, marginBottom: 10, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12, borderRadius: 22, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 4 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1 },
+  markRest: { marginHorizontal: 16, marginBottom: 10, minHeight: 44 },
+  undo: { alignSelf: 'flex-end', marginRight: 16, minHeight: 44 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: 1 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 56, borderRadius: radius.control },
   offIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

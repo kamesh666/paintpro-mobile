@@ -27,6 +27,10 @@ export type Target = { kind: 'site'; siteId: string } | { kind: 'casual' };
 export type Draft = {
   labourId: string;
   shift: Shift;
+  /** Marked absent on purpose. Shift 0 without this means nobody has marked them yet. */
+  absent: boolean;
+  /** `absent` as last saved, to tell when it changed. */
+  savedAbsent: boolean;
   siteId: string | null; // null = casual
   stageId: string | null; // site_stages.id; null = general work
   wage: number;
@@ -46,20 +50,21 @@ export function activePainters(labours: LabourRow[]): LabourRow[] {
   return labours.filter((l) => l.is_active && !l.is_deleted).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Drafts for every active painter from what is saved for the date. */
-export function buildDrafts(labours: LabourRow[], savedForDate: AttendanceRow[], target: Target): Drafts {
+/** Drafts for every active painter from what is saved for the date. A saved row wins over an absence noted on this phone. */
+export function buildDrafts(labours: LabourRow[], savedForDate: AttendanceRow[], target: Target, absentIds: readonly string[] = []): Drafts {
+  const away = new Set(absentIds);
   const byLabour = new Map(savedForDate.map((a) => [a.labour_id, a]));
   const out: Drafts = {};
   for (const l of activePainters(labours)) {
     const s = byLabour.get(l.id) ?? null;
     out[l.id] = s
       ? {
-          labourId: l.id, shift: asShift(s.shift_count), siteId: s.is_casual_work ? null : s.site_id,
+          labourId: l.id, shift: asShift(s.shift_count), absent: s.shift_count <= 0, savedAbsent: s.shift_count <= 0, siteId: s.is_casual_work ? null : s.site_id,
           stageId: s.is_casual_work ? null : s.stage_id,
           wage: s.wage_for_day, customWage: s.wage_for_day !== calcWage(l.daily_wage, s.shift_count),
           notes: s.notes ?? '', saved: s,
         }
-      : { labourId: l.id, shift: 0, siteId: targetSite(target), stageId: null, wage: 0, customWage: false, notes: '', saved: null };
+      : { labourId: l.id, shift: 0, absent: away.has(l.id), savedAbsent: away.has(l.id), siteId: targetSite(target), stageId: null, wage: 0, customWage: false, notes: '', saved: null };
   }
   return out;
 }
@@ -72,8 +77,37 @@ export function setShift(drafts: Drafts, labour: LabourRow, shift: Shift): Draft
   const keepCustom = d.customWage && shift > 0;
   return {
     ...drafts,
-    [labour.id]: { ...d, shift, wage: keepCustom ? d.wage : calcWage(labour.daily_wage, shift), customWage: keepCustom },
+    [labour.id]: { ...d, shift, absent: shift === 0, wage: keepCustom ? d.wage : calcWage(labour.daily_wage, shift), customWage: keepCustom },
   };
+}
+
+/** Nobody has said yet whether this painter came. */
+export const isUnmarked = (d: Draft) => d.shift === 0 && !d.absent;
+
+/** Take a mark off again (tapped ✕ by mistake). */
+export function clearMark(drafts: Drafts, labourId: string): Drafts {
+  const d = drafts[labourId];
+  return d ? { ...drafts, [labourId]: { ...d, shift: 0, absent: false, wage: 0, customWage: false } } : drafts;
+}
+
+/** Give everyone not marked yet the same shift. Marked and absent painters are left alone. */
+export function markRest(drafts: Drafts, labours: LabourRow[], shift: Shift): { drafts: Drafts; marked: number } {
+  let next = drafts;
+  let marked = 0;
+  for (const l of labours) {
+    const d = drafts[l.id];
+    if (!d || !isUnmarked(d)) continue;
+    next = setShift(next, l, shift);
+    marked += 1;
+  }
+  return { drafts: next, marked };
+}
+
+/** Undo markRest, except for painters changed since. */
+export function undoMarkRest(now: Drafts, before: Drafts, after: Drafts): Drafts {
+  const next = { ...now };
+  for (const id of Object.keys(now)) if (before[id] && after[id] !== before[id] && now[id] === after[id]) next[id] = before[id];
+  return next;
 }
 
 /** Painter's site (null = casual work). The stage belongs to a site, so it resets (web: handleSiteChange). */
@@ -130,7 +164,7 @@ export function copyInto(
     if (site !== null && !allowedSites.has(site)) continue;
     const l = byId.get(s.labour_id);
     const d = next[s.labour_id];
-    if (!l || !d || d.shift > 0 || s.shift_count <= 0) continue;
+    if (!l || !d || !isUnmarked(d) || s.shift_count <= 0) continue;
     next = setShift(next, l, asShift(s.shift_count));
     next = setSite(next, l.id, site);
     if (site !== null && s.stage_id) next = setStage(next, l.id, s.stage_id);
@@ -141,16 +175,17 @@ export function copyInto(
 
 /** The whole day, every site (web shows the same). */
 export function summary(drafts: Drafts) {
-  let present = 0, shifts = 0, wages = 0;
+  let present = 0, shifts = 0, wages = 0, unmarked = 0;
   const places = new Set<string>();
   for (const d of Object.values(drafts)) {
+    if (isUnmarked(d)) unmarked += 1;
     if (d.shift <= 0) continue;
     present += 1;
     shifts += d.shift;
     wages += d.wage;
     places.add(d.siteId ?? 'casual');
   }
-  return { present, shifts, wages, places: places.size };
+  return { present, shifts, wages, places: places.size, unmarked };
 }
 
 export type AttendanceUpsert = Omit<AttendanceRow, 'created_at'>;
@@ -215,5 +250,9 @@ export function applyOps(saved: AttendanceRow[], ops: SaveOp[], now: string): At
   return [...byId.values()];
 }
 
+/** Painters to remember as absent for the day. */
+export const absentIdsOf = (drafts: Drafts) => Object.values(drafts).filter((d) => d.absent).map((d) => d.labourId);
+
 export const isDirty = (drafts: Drafts, date: string) =>
-  diffForSave(drafts, date, { orgId: 'x', ownerUserId: 'x', newId: () => 'x' }).length > 0;
+  Object.values(drafts).some((d) => d.absent !== d.savedAbsent)
+  || diffForSave(drafts, date, { orgId: 'x', ownerUserId: 'x', newId: () => 'x' }).length > 0;
